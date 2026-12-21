@@ -1,0 +1,9 @@
+*.xlsx
+*.xls
+*.pdf
+*.eml
+*.msg
+.env*
+data/processed/
+private/
+dist-private/
