@@ -1,0 +1,81 @@
+import { Component, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Building2, CalendarDays, ChevronRight, ClipboardCheck, LayoutDashboard, Menu, Package, TriangleAlert, Users, X } from 'lucide-react'
+import data from 'virtual:sar-data'
+import { categories, filterShipments, updateFilter } from './analytics'
+import type { Category, Filters } from './analytics'
+import { CRM } from './EnquiryPage'
+import { ExceptionView, Filterbar, Overview, Performance } from './Dashboard'
+import { dateLabel } from './format'
+import { Quality } from './Quality'
+import './style.css'
+
+const pages = {
+  overview: { label: 'Overview', title: 'Shipment overview', detail: 'Review shipment performance, profitability and payment activity.', icon: LayoutDashboard, group: 'Performance' },
+  performance: { label: 'Zone & Branch', title: 'Zone & branch performance', detail: 'Compare contribution and profitability across the network.', icon: Building2, group: 'Performance' },
+  salespeople: { label: 'Salespeople', title: 'Salesperson performance', detail: 'Rank contribution by revenue, gross profit, margin or job count.', icon: Users, group: 'Performance' },
+  exceptions: { label: 'Exceptions', title: 'Shipment exceptions', detail: 'Review shipments that need operational or financial follow-up.', icon: TriangleAlert, group: 'Performance' },
+  quality: { label: 'Data Quality', title: 'Data quality report', detail: 'See what changed between the raw input and the dashboard totals.', icon: ClipboardCheck, group: 'Operations' },
+  crm: { label: 'Enquiry CRM', title: 'Enquiry tracker', detail: 'Log new enquiries and follow up as they move through the sales pipeline.', icon: Users, group: 'Operations' },
+}
+type Page = keyof typeof pages
+function readPage() {
+  const [path, slug] = location.hash.slice(1).split('/')
+  const page = Object.hasOwn(pages, path) ? path as Page : 'overview'
+  const category = Object.hasOwn(categories, slug ?? '') ? slug as Category : undefined
+  return { page, category }
+}
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (this.state.failed) return <main className="fatal"><h1>SAR Insights could not load</h1><p>Reload the page to try again.</p><button className="primary" onClick={() => location.reload()}>Reload</button></main>
+    return this.props.children
+  }
+}
+
+function App() {
+  const [{ page, category }, setRoute] = useState(readPage)
+  const [filters, setFilters] = useState<Filters>({})
+  const [menu, setMenu] = useState(false)
+  useEffect(() => {
+    const onHash = () => { setRoute(readPage()); setMenu(false); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const current = pages[page]
+  const analytics = current.group === 'Performance'
+  const records = filterShipments(data.shipments, filters)
+  return <div className="app-shell">
+    <aside className={'sidebar' + (menu ? ' menu-open' : '')}>
+      <a className="brand" href="#overview" onClick={() => setMenu(false)}><span className="brand-mark"><Package size={23} strokeWidth={2.1} /></span><span><strong>SAR Insights</strong><small>Logistics intelligence</small></span></a>
+      <nav aria-label="Main navigation" id="primary-nav">{['Performance','Operations'].map(group => <div className="nav-group" key={group}>
+        <p>{group}</p>{(Object.keys(pages) as Page[]).filter(key => pages[key].group === group).map(key => {
+          const Icon = pages[key].icon
+          return <a href={'#' + key} key={key} aria-current={key === page ? 'page' : undefined} onClick={() => setMenu(false)}><Icon size={17} />{pages[key].label}</a>
+        })}
+      </div>)}</nav>
+      <div className="sidebar-footer"><span className="dataset-dot" />{data.demo ? 'Fictional demo data' : 'Private source workbook'}<small>Independent assessment demo</small></div>
+    </aside>
+    <div className="workspace">
+      <header className="topbar"><div className="breadcrumbs">
+        <button type="button" className="menu-toggle" aria-label={menu ? 'Close navigation' : 'Open navigation'} aria-controls="primary-nav" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
+        <span>{current.group}</span><ChevronRight size={13} /><strong>{current.label}</strong>
+      </div>{page !== 'crm' && <span className="as-of"><CalendarDays size={15} /> As of {dateLabel(data.asOf)}</span>}</header>
+      <main className="content" id="main">
+        <div className="page-title"><h1>{current.title}</h1><p>{current.detail}</p></div>
+        {analytics && <Filterbar records={data.shipments} filters={filters} onChange={(key, value) => setFilters(prev => updateFilter(data.shipments, prev, key, value))} onReset={() => setFilters({})} />}
+        {page === 'overview' && <Overview records={records} scale={data.scale} asOf={data.asOf} />}
+        {page === 'performance' && <Performance key="performance" records={records} scale={data.scale} onZone={zone => setFilters(prev => updateFilter(data.shipments, prev, 'zone', zone))} />}
+        {page === 'salespeople' && <Performance key="salespeople" records={records} scale={data.scale} salespeople />}
+        {page === 'exceptions' && <ExceptionView key={category ?? 'all'} records={records} scale={data.scale} asOf={data.asOf} initial={category} />}
+        {page === 'quality' && <Quality data={data} />}
+        {page === 'crm' && <CRM />}
+      </main>
+    </div>
+  </div>
+}
+
+createRoot(document.getElementById('root')!).render(<ErrorBoundary><App /></ErrorBoundary>)
