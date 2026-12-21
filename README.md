@@ -1,0 +1,65 @@
+# SAR Insights
+
+Logistics intelligence and enquiry tracking for the SAR Logistics engineering assessment. This is an independent candidate demo.
+
+[Open the live demo](https://sar-insights.vercel.app/) · Uses fictional shipment data.
+
+- **Part A** · Compare revenue, gross profit, GP margin, unique active jobs and paid-invoice days. Filter all four performance views by booking month, zone, branch, salesperson, mode and direction.
+- **Part B** · Review workbook findings and examples, branch corrections, and a sequential before-and-after INR reconciliation.
+- **Part C** · Log, edit and search enquiries, update sales stages, and review overdue and due-today follow-ups.
+
+## Run locally
+
+Use Node 22.12+ and Python 3.10+. The public build uses a deterministic fictional dataset with independently generated figures, dates and identifiers. The same analytics and quality components render the original workbook in private mode.
+
+```powershell
+npm ci
+npm run dev
+```
+
+For the supplied workbook, place it at the project root under its original filename.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m scripts.profile_data
+python -m scripts.clean_data
+python -m scripts.validate_data
+npm run dev -- --mode private
+```
+
+The private report shows raw and cleaned counts, before/after revenue and GP, the data profile, and branch examples. The ignored `data/processed` folder contains the reconciliation, source-row audit, profile and cleaned dataset. The app’s **Data Quality** section presents the same reconciliation in business terms. To regenerate the public fixture, run `python -m scripts.demo_data`.
+
+## Build and verify
+
+```powershell
+python -m pytest
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+$env:SAR_VERIFY_PRIVATE = '1'
+npm run test:e2e
+Remove-Item Env:SAR_VERIFY_PRIVATE
+```
+
+The private browser suite uses the expectations produced by `scripts.validate_data`. On a machine with Chrome already installed, set `SAR_BROWSER=chrome` for Playwright. Use `npm run build:private` for a local-only production bundle. Vercel uses `npm run build`, output `dist` and the rewrite in `vercel.json`. See [Vercel’s Vite documentation](https://vercel.com/docs/frameworks/frontend/vite).
+
+## Reporting decisions
+
+Active shipments include Booked, In transit and Delivered. Revenue and GP share a paired, usable revenue/cost cohort. GP margin divides the aggregate gross profit by aggregate revenue. Job count includes each eligible reference once. Average paid days uses only nonnegative calendar-day intervals with usable invoice and payment dates. A blank payment date enters the overdue queue only after a valid invoice has aged beyond 60 days as of the fixed snapshot date. Outstanding shipment revenue approximates exposure because the workbook lacks partial payments and open invoice balances.
+
+The pipeline groups exact repeated records, quarantines conflicting job records and excludes cancelled jobs from active KPIs. Its date rules preserve literal day-first text, handle native cells using the observed cohort pattern and flag unresolved dates. It retains negative margins and financial outliers for review. Fixed illustrative multipliers are INR 1, USD 85 and AED 23.15 INR per source unit, adopted on 23 December 2026. Use actual ledger FX for finance reporting. See [Data Quality](docs/DATA_QUALITY.md) and [Decisions](docs/DECISIONS.md).
+
+## Production CRM
+
+The current tracker stores records under a versioned localStorage key in the current browser and origin. Browser clearing removes the data, and entries are specific to one browser and device. Use fictional contacts in the demo.
+
+In production, use Supabase Auth and a PostgreSQL `enquiries` table with UUID primary key, `owner_id uuid not null references auth.users(id)`, customer and contact fields, mode, route, positive numeric volume and unit, stage, and a `follow_up date`. Index `(owner_id, stage, follow_up)`. On the server, validate the session and assign the owner from the authenticated identity. Enable RLS, restrict access to the authenticated role, and use `owner_id = (select auth.uid())` in SELECT and UPDATE `USING` policies and INSERT and UPDATE `WITH CHECK` policies. Give managers scoped access through a server-managed branch membership table. Keep privileged credentials server-side and test cross-user reads and writes. [Supabase RLS documentation](https://supabase.com/docs/guides/database/postgres/row-level-security)
+
+With another week, reconcile the inferred dates and reference FX against branch ledgers, add versioned recurring ingestion with source checks, and ship shared CRM storage with owner and manager policy tests.
+
+## Documentation
+
+[Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Data Quality](docs/DATA_QUALITY.md) · [Test Report](docs/TEST_REPORT.md) · [AI Log](docs/AI_LOG.md) · [Interview Guide](docs/INTERVIEW_GUIDE.md)

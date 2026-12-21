@@ -1,10 +1,12 @@
 # Implementation checklist
 
-- [x] Read the five-page brief and locate the supplied worksheet.
+- [x] Review the full brief and supplied workbook.
 - [x] Extract requirements, acceptance criteria and privacy boundaries.
-- [ ] Complete and validate the source audit and ETL.
-- [ ] Implement Part A analytics and views.
-- [ ] Implement Part B report and Part C enquiry tracker.
-- [ ] Run automated tests, independent comparisons and browser QA.
-- [ ] Finish documentation and verify Git history.
-- [ ] Create a reviewable GitHub repository and verify a live demo when authentication permits.
+- [x] Profile the original workbook and implement the traceable ETL.
+- [x] Deliver Part A analytics, global filters and exceptions.
+- [x] Deliver Part B audit and Part C enquiry tracker.
+- [x] Verify KPI values independently and pass Python, TypeScript and browser suites.
+- [x] Review responsive layouts and build both modes.
+- [x] Complete the README, AI log and interview guide.
+- [x] Build and verify the public Vercel demo using fictional data.
+- [ ] Candidate to review the final repository and live link before submission.
