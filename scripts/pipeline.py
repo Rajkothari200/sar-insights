@@ -145,7 +145,7 @@ def build(workbook, *, demo=False):
         audit.append({"code": code, **context, "before": before, "after": after})
 
     def row_context(index, raw):
-        return {"row": index + 2, "job": raw["job_no"], "branch": raw["branch"]}
+        return {"row": cell_rows[index]["job_no"].row, "job": raw["job_no"], "branch": raw["branch"]}
 
     for idx, raw in enumerate(raw_rows):
         context = row_context(idx, raw)
@@ -239,7 +239,7 @@ def build(workbook, *, demo=False):
             if money is not None and str(raw["currency"]).strip().upper() != "INR":
                 flag("fx", source_money, {"revenueINR": float(money[0]), "costINR": float(money[1])})
             retained.append({
-                "id": identifier, "row": idx + 2, "active": active,
+                "id": identifier, "row": cell_rows[idx]["job_no"].row, "active": active,
                 **{key: clean[key] or "Unknown" for key in ("branch", "zone", "salesperson", "mode", "direction", "status")},
                 "booking": row_value(booking), "invoice": row_value(invoice), "payment": row_value(payment),
                 "invoiceMissing": not raw["invoice_date"], "paymentMissing": not raw["payment_date"],

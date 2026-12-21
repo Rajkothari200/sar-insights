@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "build:private": "tsc --noEmit && vite build --mode private",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "vitest run",
+    "test": "vitest run src",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test"

@@ -67,6 +67,7 @@ export function CRM() {
     </label>
   }
   const props = (key: keyof Draft) => ({
+    'aria-label': Object.fromEntries([...textLabels, ['mode','Mode'], ['unit','Volume unit'], ['volume','Expected volume'], ['followUp','Follow-up date']])[key],
     id: 'enquiry-' + key, name: key, value: draft?.[key] ?? '', required: true,
     'aria-invalid': errors[key] ? true : undefined,
     'aria-describedby': errors[key] ? 'error-' + key : undefined,

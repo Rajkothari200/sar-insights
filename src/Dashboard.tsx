@@ -17,7 +17,7 @@ export function Filterbar({ records, filters, onChange, onReset }: {
       <button className="text-button" onClick={onReset} disabled={!Object.values(filters).some(Boolean)}><RotateCcw size={14} /> Reset filters</button>
     </div>
     <div className="filters">{filterKeys.map(key => <label key={key}>{filterLabels[key]}
-      <select value={filters[key] ?? ''} onChange={e => onChange(key, e.currentTarget.value)}>
+      <select aria-label={filterLabels[key]} value={filters[key] ?? ''} onChange={e => onChange(key, e.currentTarget.value)}>
         <option value="">{filterPlaceholders[key]}</option>
         {filterOptions(records, key, filters).map(value => <option key={value} value={value}>{key === 'month' ? monthLabel(value) : value}</option>)}
       </select>
@@ -132,7 +132,7 @@ export function Performance({ records, scale, salespeople = false, onZone }: {
         <button aria-pressed={view === 'branch'} onClick={() => setView('branch')}>Branches</button>
       </div>
       <Panel title={title} detail="Compare the selected metric across the current filters" action={
-        <label className="inline-field">Chart metric<select value={visual} onChange={e => setVisual(e.currentTarget.value as PerformanceMetric)}>
+        <label className="inline-field">Chart metric<select aria-label="Chart metric" value={visual} onChange={e => setVisual(e.currentTarget.value as PerformanceMetric)}>
           {Object.entries(metricLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
         </select></label>}>
         <Comparison rows={rows} selected={visual} scale={scale} />
@@ -171,7 +171,7 @@ export function ExceptionView({ records, scale, asOf, initial }: { records: Ship
     <Panel title="Exception queue" detail={rows.length + ' exception occurrences across ' + new Set(rows.map(item => item.shipment.id)).size + ' unique jobs · As of ' + dateLabel(asOf)}>
       <div className="toolbar">
         <label>Search exceptions<input type="search" placeholder="Job, branch or salesperson" value={query} onChange={e => setQuery(e.target.value)} /></label>
-        <label>Exception type<select value={category} onChange={e => setCategory(e.target.value as Category | '')}><option value="">All exception types</option>{Object.entries(categories).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+        <label>Exception type<select aria-label="Exception type" value={category} onChange={e => setCategory(e.target.value as Category | '')}><option value="">All exception types</option>{Object.entries(categories).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
       </div>
       {rows.length ? <div className="table-scroll"><table><thead><tr>{['Job', 'Branch / salesperson', 'Exception', 'INR amount', 'Age'].map(item => <th key={item} scope="col">{item}</th>)}</tr></thead>
         <tbody>{rows.map((item: Exception) => <tr key={item.shipment.id + item.category}>
