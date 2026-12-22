@@ -6,7 +6,7 @@ The web app has six views in a persistent navigation shell. Booking month and ot
 
 ## Production readiness
 
-The public static site is suitable for fictional data. It has no authenticated identity, server database, enforceable branch access or durable CRM recovery. Never upload the private bundle, including audit examples, to a shared frontend. Serve authorized data from a backend before admitting real users. Browser filters are presentation controls.
+The assessment release uses the approved de-identified snapshot. The default build uses fictional data. It has no authenticated identity, server database, enforceable branch access or durable CRM recovery. Never upload the private bundle, including audit examples, to a shared frontend. Serve authorized data from a backend before admitting real users. Browser filters are presentation controls.
 
 ### CRM storage today
 
@@ -24,4 +24,6 @@ The CRM validates saved records, protects a partially recovered list from writes
 
 ### Public release controls
 
-The release uses the committed synthetic generator, a pinned SHA-256 digest of its LF-normalized output and a single allowed static filename. Regenerate with `python -m scripts.demo_data` and review all changed values, including examples, before changing the digest in `scripts/publicBuild.ts`. Python tests compare the fixture to a fresh synthetic workbook. Vite rejects private mode on Vercel. Keep the dev server on loopback and stage only the reviewed public build. Check asset bytes and the public Git refs after release. Recheck for source identifiers whenever the fixture or public files change.
+The default build uses the committed synthetic generator, a pinned SHA-256 digest of its LF-normalized output and a single allowed static filename. Regenerate with `python -m scripts.demo_data` and review all changed values, including examples, before changing the digest in `scripts/publicBuild.ts`. Python tests compare the fixture to a fresh synthetic workbook. Vite rejects private mode on Vercel. Keep the dev server on loopback and stage only the reviewed public build. Check asset bytes and the public Git refs after release. Recheck for source identifiers whenever the fixture or public files change.
+
+The hosted assessment release uses a separately verified de-identified bundle. The assessment build verifies its exact digest before embedding data. The snapshot retains exact shipment amounts, dates and branch categories. The original workbook, identifiers and identifiable audit are kept out of its static output.

@@ -44,6 +44,7 @@ function App() {
   const [importError, setImportError] = useState('')
   const [importing, setImporting] = useState(false)
   const data = assessment ?? initialData
+  const showingAssessment = Boolean(assessment) || import.meta.env.MODE === 'assessment'
 
   async function importAssessment(file: File) {
     setImporting(true)
@@ -113,7 +114,7 @@ function App() {
       <header className="topbar"><div className="breadcrumbs">
         <button type="button" ref={menuButton} className="menu-toggle" aria-label={menu ? 'Close navigation' : 'Open navigation'} aria-controls="primary-nav" aria-expanded={menu} onClick={toggleMenu}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
         <span>{current.group}</span><ChevronRight size={13} /><strong>{current.label}</strong>
-      </div><span className="dataset-label"><span className="dataset-dot" />{assessment ? 'Assessment data — de-identified' : data.demo ? 'Fictional demo data' : 'Private source workbook'}</span></header>
+      </div><span className="dataset-label"><span className="dataset-dot" />{showingAssessment ? 'Assessment data — de-identified' : data.demo ? 'Fictional demo data' : 'Private source workbook'}</span></header>
       <main className="content" id="main" ref={main} tabIndex={-1}>
         <div className="page-title">
           <h1 ref={heading} tabIndex={-1}>{current.title}</h1>
@@ -139,7 +140,7 @@ function App() {
         {page === 'performance' && <Performance key="performance" records={records} scale={data.scale} onZone={zone => setFilters(prev => updateFilter(data.shipments, prev, 'zone', zone))} />}
         {page === 'salespeople' && <Performance key="salespeople" records={records} scale={data.scale} salespeople />}
         {page === 'exceptions' && <ExceptionView key={category ?? 'all'} records={records} scale={data.scale} asOf={data.asOf} initial={category} />}
-        {page === 'quality' && <Quality data={data} assessment={Boolean(assessment)} />}
+        {page === 'quality' && <Quality data={data} assessment={showingAssessment} />}
         {page === 'crm' && <CRM />}
       </main>
     </div>

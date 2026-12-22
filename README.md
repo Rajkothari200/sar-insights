@@ -2,7 +2,7 @@
 
 Logistics intelligence and enquiry tracking for the SAR Logistics engineering assessment. This is an independent candidate demo.
 
-[Open the live demo](https://sar-insights.vercel.app/) · Uses fictional shipment data.
+[Open the live demo](https://sar-insights.vercel.app/) · Opens on de-identified assessment results.
 
 - **Part A** · Compare revenue, gross profit, GP margin, unique active jobs and paid-invoice days. Filter all four performance views by booking month, zone, branch, salesperson, mode and direction.
 - **Part B** · Review workbook findings and examples, branch corrections, and a sequential before-and-after INR reconciliation.
@@ -10,13 +10,13 @@ Logistics intelligence and enquiry tracking for the SAR Logistics engineering as
 
 ## Review the assessment data
 
-The hosted app opens in fictional demo mode. Authorized reviewers can open **Overview → Open assessment data** and select the separately supplied `SAR-Insights-Assessment.json` attachment. The banner changes to **Assessment data — de-identified**. The app verifies and reads the file in the tab and clears it on reload. Use **Data Quality** for the workbook findings and reconciliation, and the separately supplied `DATA_QUALITY_REPORT.md` for the complete Part B report and branch action plan. Both attachments contain source-derived financial and shipment information and are for authorized direct sharing.
+The hosted site opens directly on the approved **Assessment data — de-identified** snapshot. Use **Data Quality** for workbook findings, redacted examples and the INR reconciliation. The assessment report supplied separately contains the full Part B treatment rationale and branch action plan. The original workbook and identifiable audit remain local. The default repository build stays fictional and can also load the reviewed assessment attachment locally through **Overview → Open assessment data**.
 
 The stack is React, strict TypeScript, Vite, Recharts, Tailwind CSS and Python with openpyxl. The public build runs on Vercel. Verification uses pytest, Vitest, ESLint, TypeScript and Playwright.
 
 ## Run locally
 
-Use Node 22.12+ and Python 3.10+. The public build uses a deterministic fictional dataset with independently generated figures, dates and identifiers. The same analytics and quality components render the original workbook in private mode.
+Use Node 22.12+ and Python 3.10+. The default local build uses a deterministic fictional dataset with independently generated figures, dates and identifiers. The same analytics and quality components render the original workbook in private mode.
 
 ```powershell
 npm ci
@@ -52,7 +52,7 @@ Remove-Item Env:SAR_VERIFY_PRIVATE
 
 To regenerate the private reviewer files for this assessment snapshot, run `python -m scripts.prepare_review` after cleaning and verification. For the additional browser import test, set `SAR_VERIFY_ASSESSMENT=1` with private mode switched off. The report and JSON are created under the ignored `private/submission/` directory.
 
-The private browser suite uses the expectations produced by `scripts.validate_data`. On a machine with Chrome already installed, set `SAR_BROWSER=chrome` for Playwright. Use `npm run build:private` for a local-only production bundle. Vercel uses `npm run build`, output `dist` and the rewrite in `vercel.json`. See [Vercel’s Vite documentation](https://vercel.com/docs/frameworks/frontend/vite).
+The private browser suite uses the expectations produced by `scripts.validate_data`. On a machine with Chrome already installed, set `SAR_BROWSER=chrome` for Playwright. Use `npm run build:private` for a local-only production bundle. The public assessment release uses `npm run build:assessment` and deploys only the checked static output. A standard Vercel repository build uses `npm run build`, output `dist` and the rewrite in `vercel.json`. See [Vercel’s Vite documentation](https://vercel.com/docs/frameworks/frontend/vite).
 
 ## Reporting decisions
 
