@@ -1,4 +1,6 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "./";
+@source "../index.html";
 :root {
   font-family: Inter, "Segoe UI", sans-serif;
   color: #17263a;

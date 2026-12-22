@@ -16,3 +16,6 @@ private/
 playwright-report/
 test-results/
 .vercel/
+*.csv
+*.pem
+*.key

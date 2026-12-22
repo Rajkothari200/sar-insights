@@ -15,4 +15,4 @@ The weekly meeting view prioritizes INR revenue, gross profit and margin, unique
 
 Chrome exercised the fictional demo at 1280, 768, 375 and 320 pixels. The screenshots in the local `private/screenshots` folder use fictional data. The baseline captures are `overview.png` and `mobile-overview.png`. Revised captures use the `review-` prefix for desktop overview, mobile overview, branch performance, salesperson rankings, exceptions, data quality and CRM.
 
-The full regression run includes five demo browser checks and nine private workbook browser checks. Eight of the private checks compare all five KPIs to independently calculated source figures. The ninth checks reconciliation and inferred-date disclosure. Keyboard focus and overflow were tested in Chrome. See the [test report](TEST_REPORT.md).
+At the time of the design review, the regression run included five demo browser checks and nine private workbook browser checks. Eight of the private checks compare all five KPIs to independently calculated source figures. The ninth checks reconciliation and inferred-date disclosure. Keyboard focus and overflow were tested in Chrome. See the [test report](TEST_REPORT.md).

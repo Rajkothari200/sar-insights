@@ -7,3 +7,10 @@
 data/processed/
 private/
 dist-private/
+*.csv
+data/raw/
+test-results/
+playwright-report/
+dist/
+*.pem
+*.key

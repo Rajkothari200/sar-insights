@@ -4,15 +4,15 @@ Validated on Windows using Python 3.10.11, Node 24.16.0, Vite 8.4.5 and Chrome.
 
 | Command or check | Result |
 |---|---|
-| `python -B -m pytest -p no:cacheprovider` | 10 passed. Includes isolated native dates, mixed-date columns, ambiguous readings, currency-specific deltas, conflicting job versions and deliberately perturbed in-memory verifier inputs. |
+| `python -B -m pytest -p no:cacheprovider` | 16 passed. Covers synthetic high-precision rounding, safe integer limits, blank dates, numeric identifiers, case variants, the public fixture, isolated native dates, mixed-date columns, ambiguous readings, currency-specific deltas, conflicting job versions and deliberately perturbed in-memory verifier inputs. |
 | `python -B -m scripts.clean_data` | Generated the private audit, cell profile, cleaned shipments and sequential reconciliation. |
 | `python -B -m scripts.validate_data` | Cross-checked source row counts and raw and final figures directly from the Excel values. Recomputed each retained row, all six reconciliation stages and eight filter scenarios directly from the workbook. |
-| `npm test` | 8 passed. Covers KPI formulas, shared filters and exception boundaries, plus CRM validation and storage. |
+| `npm test` | 11 passed. Covers KPI formulas, shared filters and exception boundaries, CRM validation, identity preservation and storage, plus the public input checks. |
 | `npm run lint` and `npm run typecheck` | Passed. |
-| `npm run build` and `npm run build:private` | Passed. Both builds reported a large chart-and-data entry chunk. Public JS was about 216 kB compressed. |
-| `SAR_BROWSER=chrome` with `npm run test:e2e` | 5 passed. Checked six shipment filters, table sorting, zone drill-down, chart values, exception search and category totals, empty-state recovery, audit details and CRM. Checked mobile navigation and report widths at 320, 375 and 768 pixels. |
-| `SAR_VERIFY_PRIVATE=1` with the Chrome browser suite | 9 passed. The five workbook KPIs matched independently calculated expectations across eight scenarios covering the entire active cohort, each month, one zone, one branch, one salesperson and combined filters. The ninth test checks reconciliation, inferred-date labels and currency rendering. |
-| Production smoke test | Public HTTPS returned the exact deployed build bytes for HTML, JS, CSS and the favicon. Chrome exercised filtered charts, the reconciliation page, CRM persistence and the SPA fallback using those live responses. |
+| `npm run build` and `npm run build:private` | Passed. Both builds reported a large chart-and-data entry chunk. Public JS was about 217 kB compressed. |
+| `SAR_BROWSER=chrome` with `npm run test:e2e` | 8 passed. Includes failed browser writes, a conflicting edit across two Chrome tabs and recovery with malformed entries. Checked six shipment filters, table sorting, zone drill-down, chart values, exception search and category totals, empty-state recovery, audit details and CRM. Checked mobile navigation and report widths at 320, 375 and 768 pixels. |
+| `SAR_VERIFY_PRIVATE=1` with the Chrome browser suite | 10 passed. The five workbook KPIs matched independently calculated expectations across eight scenarios covering the entire active cohort, each month, one zone, one branch, one salesperson and combined filters. The ninth test checks reconciliation, inferred-date labels and currency rendering. The tenth confirms private mode ignores same-origin demo enquiries. |
+| Production smoke test | Public HTTPS returned the exact deployed build bytes for HTML, JS, CSS and the favicon. Chrome verified the configured security headers, fictional label, chart rendering, quality report and a fictional CRM stage after reload. Only app-origin requests were observed in that flow. |
 
 Desktop and mobile screenshots were captured and reviewed. See [Product design review](PRODUCT_REVIEW.md). Private verification files include the eight full expected result sets and three automated source-row checks with their original and converted amounts.
 
@@ -27,3 +27,9 @@ The corrected test expectations failed against the previous date parser in three
 - Made filter and CRM names explicit after exact accessible-name lookups stalled.
 - Added the favicon after the browser surfaced a missing-resource console error.
 - The first Vercel upload tried to build an already built static folder. The corrected staging manifest let Vercel publish the verified public files.
+
+## Release review
+
+All 45 automated tests passed after the fixes. The public demo generator reproduces the checked-in fixture and the release has the same fictional values as the previous version. Branch counts with equal frequencies now use a deterministic secondary sort. The public build checks the reviewed fixture digest and static file list. The local source workbook was used to compare job references, customer names and salesperson labels against Git history, working files and public build bytes without printing those identifiers.
+
+These checks cover literal, case-insensitive source matches, repository paths, app configuration, registry URLs and the published frontend files. They cannot guarantee detection of transformed material or every possible secret. Git author metadata remains public. The review did not test an authentication backend or database. Both are proposed work in the [production readiness review](ARCHITECTURE.md#production-readiness).

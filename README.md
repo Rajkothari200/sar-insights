@@ -27,7 +27,7 @@ python -m scripts.validate_data
 npm run dev -- --mode private
 ```
 
-The private report shows raw and cleaned counts, before/after revenue and GP, the data profile, and branch examples. The ignored `data/processed` folder contains the reconciliation, source-row audit, profile and cleaned dataset. The app’s **Data Quality** section presents the same reconciliation in business terms. To regenerate the public fixture, run `python -m scripts.demo_data`.
+The private report shows raw and cleaned counts, before/after revenue and GP, the data profile, and branch examples. The ignored `data/processed` folder contains the reconciliation, source-row audit, profile and cleaned dataset. The app’s **Data Quality** section presents the same reconciliation in business terms. To regenerate the public fixture, run `python -m scripts.demo_data`. Follow the [release controls](docs/ARCHITECTURE.md#public-release-controls) if the generator changes.
 
 ## Build and verify
 
@@ -54,9 +54,9 @@ The pipeline groups exact repeated records, quarantines conflicting job records 
 
 ## Production CRM
 
-The current tracker stores records under a versioned localStorage key in the current browser and origin. Browser clearing removes the data, and entries are specific to one browser and device. Use fictional contacts in the demo.
+The current tracker is a browser-local demo. Use fictional contacts only. Demo and private mode now have separate keys on the same origin. Earlier entries stay under the demo key. Clearing browser storage removes the entries. Read-only recovery protects malformed records. See the [pre-production review and access policy test plan](docs/ARCHITECTURE.md#production-readiness).
 
-In production, use Supabase Auth and a PostgreSQL `enquiries` table with UUID primary key, `owner_id uuid not null references auth.users(id)`, customer and contact fields, mode, route, positive numeric volume and unit, stage, and a `follow_up date`. Index `(owner_id, stage, follow_up)`. On the server, validate the session and assign the owner from the authenticated identity. Enable RLS, restrict access to the authenticated role, and use `owner_id = (select auth.uid())` in SELECT and UPDATE `USING` policies and INSERT and UPDATE `WITH CHECK` policies. Give managers scoped access through a server-managed branch membership table. Keep privileged credentials server-side and test cross-user reads and writes. [Supabase RLS documentation](https://supabase.com/docs/guides/database/postgres/row-level-security)
+In production, use Supabase Auth and a PostgreSQL `enquiries` table with UUID primary key, `owner_id uuid not null references auth.users(id)`, a required branch reference, version, customer and contact fields, mode, route, positive numeric volume and unit, stage, and a `follow_up date`. Index `(owner_id, stage, follow_up)`. On the server, validate the session and assign the owner from the authenticated identity. Enable RLS, restrict access to the authenticated role, and use `owner_id = (select auth.uid())` in SELECT and UPDATE `USING` policies and INSERT and UPDATE `WITH CHECK` policies. Require active branch membership, prevent owner or branch changes by clients, and limit managers to authorized branch reads through a server-managed membership table. Keep privileged credentials server-side and test cross-user reads and writes. [Supabase RLS documentation](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
 With another week, reconcile the inferred dates and reference FX against branch ledgers, add versioned recurring ingestion with source checks, and ship shared CRM storage with owner and manager policy tests.
 
