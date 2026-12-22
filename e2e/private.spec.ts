@@ -34,3 +34,15 @@ test('quality report reconciles to the independent total and labels date uncerta
   await dual.click()
   await expect(page.getByText(/Both dates fit/)).toBeVisible()
 })
+
+test('private mode leaves same-origin demo enquiries alone', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('sar-insights.enquiries.v1', 'demo sentinel'))
+  await page.goto('/#crm')
+  await expect(page.getByRole('button', { name: 'New enquiry' })).toBeEnabled()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await page.evaluate(() => localStorage.setItem('sar-insights.private.enquiries.v1', 'private sentinel'))
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('read-only')
+  expect(await page.evaluate(() => localStorage.getItem('sar-insights.enquiries.v1'))).toBe('demo sentinel')
+})

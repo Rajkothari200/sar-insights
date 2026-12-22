@@ -149,3 +149,53 @@ test('all reports fit narrow and tablet widths with keyboard-accessible tables',
   await expect(ranking).toBeFocused()
   await expect(ranking.getByRole('columnheader', { name: 'Revenue' })).toHaveAttribute('aria-sort', 'descending')
 })
+
+const storedEnquiry = {
+  id: 'qa-1', customer: 'Demo Shipping', contact: 'Fictional contact', origin: 'Pune',
+  destination: 'Doha', volume: '2', unit: 'CBM', mode: 'Sea', followUp: '2026-12-21', stage: 'New',
+}
+
+test('a failed browser write leaves the edit open and the last saved record visible', async ({ page }) => {
+  await page.goto('/#crm')
+  await page.evaluate(item => localStorage.setItem('sar-insights.enquiries.v1', JSON.stringify([item])), storedEnquiry)
+  await page.reload()
+  await page.getByRole('button', { name: 'Edit Demo Shipping' }).click()
+  await page.getByLabel('Expected volume').fill('7')
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError') }
+  })
+  await page.getByRole('button', { name: 'Save enquiry' }).click()
+  await expect(page.getByLabel('Expected volume')).toHaveValue('7')
+  await expect(page.getByRole('row', { name: /Demo Shipping/ })).toContainText('2 CBM')
+  await expect(page.getByRole('status')).toContainText('not saved')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByLabel('Stage for Demo Shipping').selectOption('Won')
+  await expect(page.getByLabel('Stage for Demo Shipping')).toHaveValue('New')
+})
+
+test('a stale edit cannot revert another tab’s changes', async ({ page, context }) => {
+  await page.goto('/#crm')
+  await page.evaluate(item => localStorage.setItem('sar-insights.enquiries.v1', JSON.stringify([item])), storedEnquiry)
+  await page.reload()
+  await page.getByRole('button', { name: 'Edit Demo Shipping' }).click()
+  await page.getByLabel('Expected volume').fill('7')
+  const other = await context.newPage()
+  await other.goto('/#crm')
+  await other.getByLabel('Stage for Demo Shipping').selectOption('Won')
+  await page.getByRole('button', { name: 'Save enquiry' }).click()
+  await other.reload()
+  await expect(other.getByLabel('Stage for Demo Shipping')).toHaveValue('Won')
+  await expect(page.getByLabel('Expected volume')).toHaveValue('7')
+  await expect(page.getByRole('status')).toContainText('changed')
+})
+
+test('partial recovery preserves the original entries against accidental overwrite', async ({ page }) => {
+  await page.goto('/#crm')
+  const raw = JSON.stringify([storedEnquiry, { id: 'broken' }])
+  await page.evaluate(value => localStorage.setItem('sar-insights.enquiries.v1', value), raw)
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('could not be read')
+  await expect(page.getByLabel('Stage for Demo Shipping')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'New enquiry' })).toBeDisabled()
+  expect(await page.evaluate(() => localStorage.getItem('sar-insights.enquiries.v1'))).toBe(raw)
+})

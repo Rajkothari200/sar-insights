@@ -29,3 +29,14 @@ describe('CRM', () => {
     expect(loadEnquiries({ getItem: () => '{ broken' })).toEqual({ items: [], recovered: true })
   })
 })
+
+it('keeps identity and stage out of edited draft values', () => {
+  const stale = { ...draft, id: 'different', stage: 'Lost' as const }
+  expect(saveEnquiry([item], stale, item.id)[0]).toMatchObject({ id: item.id, stage: 'New' })
+})
+
+it('handles unavailable storage and rejects invalid persisted field types', () => {
+  expect(loadEnquiries({ getItem: () => { throw new Error('unavailable') } }).recovered).toBe(true)
+  const data = [item, { ...item, id: 'other', contact: 123 }, { ...item, id: ' ', stage: 'Won' }]
+  expect(loadEnquiries({ getItem: () => JSON.stringify(data) })).toEqual({ items: [item], recovered: true })
+})

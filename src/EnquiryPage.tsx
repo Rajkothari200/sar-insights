@@ -2,20 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CalendarClock, Pencil, Plus } from 'lucide-react'
 import { Empty, Panel, TableScroll } from './components'
-import { changeStage, initialDraft, loadEnquiries, localDay, modes, queue, saveEnquiry, stages, STORAGE_KEY, units, validate } from './crm'
-import type { Draft, Enquiry, Queue, Stage } from './crm'
+import { draftFields, initialDraft, loadEnquiries, localDay, modes, queue, persistChange, stages, STORAGE_KEY, textFields, units, validate } from './crm'
+import type { Change, Draft, Enquiry, Queue, Stage } from './crm'
 import { dateLabel } from './format'
 
 const queueLabels: Queue[] = ['Overdue', 'Due today', 'Upcoming']
-const textLabels: [keyof Draft, string][] = [['customer', 'Customer'], ['contact', 'Contact'], ['origin', 'Origin'], ['destination', 'Destination']]
+const labels: Record<keyof Draft, string> = {
+  customer: 'Customer', contact: 'Contact', origin: 'Origin', destination: 'Destination',
+  mode: 'Mode', unit: 'Volume unit', volume: 'Expected volume', followUp: 'Follow-up date',
+}
 
 export function CRM() {
-  const [initial] = useState(() => loadEnquiries({ getItem: key => window.localStorage.getItem(key) }))
-  const [items, setItems] = useState(initial.items)
+  const [{ items, recovered }, setStored] = useState(() => loadEnquiries())
   const [today, setToday] = useState(localDay)
-  const [warning, setWarning] = useState(initial.recovered ? 'Some saved entries could not be read. Valid entries are shown below.' : '')
+  const [warning, setWarning] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [id, setId] = useState<string>()
+  const [original, setOriginal] = useState<Enquiry>()
   const [errors, setErrors] = useState<ReturnType<typeof validate>>({})
   const [search, setSearch] = useState('')
   const [stage, setStage] = useState<Stage | ''>('')
@@ -32,20 +34,26 @@ export function CRM() {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [])
 
-  function persist(next: Enquiry[]) {
-    setItems(next)
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-      setWarning('')
-    } catch {
-      setWarning('Browser storage is unavailable. The latest changes may be lost when you leave.')
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key === STORAGE_KEY || event.key === null) setStored(loadEnquiries())
     }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+
+  function persist(change: Change) {
+    const result = persistChange(change)
+    setStored(result)
+    setWarning(result.warning)
+    return !result.warning
   }
 
   function open(trigger: HTMLButtonElement, item?: Enquiry) {
     formTrigger.current = trigger
-    const values = item ? Object.fromEntries(Object.keys(initialDraft).map(key => [key, item[key as keyof Draft]])) as Draft : { ...initialDraft }
-    setId(item?.id)
+    const values = item ? draftFields(item) : { ...initialDraft }
+    setOriginal(item)
+    setWarning('')
     setErrors({})
     setDraft(values)
     requestAnimationFrame(() => firstField.current?.focus())
@@ -53,6 +61,7 @@ export function CRM() {
 
   function close() {
     setDraft(null)
+    setWarning('')
     requestAnimationFrame(() => {
       const target = formTrigger.current?.isConnected ? formTrigger.current : createButton.current
       target?.focus()
@@ -69,17 +78,16 @@ export function CRM() {
       document.getElementById('enquiry-' + first)?.focus()
       return
     }
-    persist(saveEnquiry(items, draft, id))
-    close()
+    if (persist({ original, draft })) close()
   }
 
-  function field(key: keyof Draft, label: string, control: React.ReactNode) {
-    return <label key={key} htmlFor={'enquiry-' + key}>{label}{control}
+  function field(key: keyof Draft, control: React.ReactNode) {
+    return <label key={key} htmlFor={'enquiry-' + key}>{labels[key]}{control}
       {errors[key] && <small role="alert" className="negative" id={'error-' + key}>{errors[key]}</small>}
     </label>
   }
   const props = (key: keyof Draft) => ({
-    'aria-label': Object.fromEntries([...textLabels, ['mode','Mode'], ['unit','Volume unit'], ['volume','Expected volume'], ['followUp','Follow-up date']])[key],
+    'aria-label': labels[key],
     id: 'enquiry-' + key, name: key, value: draft?.[key] ?? '', required: true,
     'aria-invalid': errors[key] ? true : undefined,
     'aria-describedby': errors[key] ? 'error-' + key : undefined,
@@ -91,22 +99,24 @@ export function CRM() {
 
   return <>
     <div className="crm-intro">
-      <div className="notice"><CalendarClock size={18} /><p>Enquiries are saved in this browser. Use fictional contact details in the demo.</p></div>
-      <button ref={createButton} className="primary" type="button" onClick={event => open(event.currentTarget)} disabled={Boolean(draft)}><Plus size={16} /> New enquiry</button>
+      <div className="notice"><CalendarClock size={18} /><p>Anyone using this browser profile can see saved enquiries. Use fictional details only.</p></div>
+      <button ref={createButton} className="primary" type="button" onClick={event => open(event.currentTarget)} disabled={recovered || Boolean(draft)}><Plus size={16} /> New enquiry</button>
     </div>
-    {warning && <p role="status" className="notice warning">{warning}</p>}
+    {(recovered || warning) && <p role="status" className="notice warning">{recovered
+      ? 'Some entries could not be read. The list is read-only to protect stored data. Restore storage access or repair the saved copy, then reload.'
+      : warning}</p>}
     <div className="exception-cards">{queueLabels.map(label => <button key={label} aria-pressed={due === label} className="panel mini-card queue-card" onClick={() => setDue(due === label ? '' : label)}><span>{label}</span><strong>{items.filter(item => queue(item, today) === label).length}</strong></button>)}</div>
-    {draft && <Panel title={id ? 'Edit enquiry' : 'New enquiry'}>
+    {draft && <Panel title={original ? 'Edit enquiry' : 'New enquiry'}>
       <form className="enquiry-form" noValidate onSubmit={submit}>
         <div className="form-grid">
-          {textLabels.slice(0, 2).map(([key, label]) => field(key, label, <input {...props(key)} ref={key === 'customer' ? firstField : undefined} maxLength={120} />))}
-          {field('mode', 'Mode', <select {...props('mode')}>{modes.map(mode => <option key={mode}>{mode}</option>)}</select>)}
-          {textLabels.slice(2).map(([key, label]) => field(key, label, <input {...props(key)} maxLength={80} />))}
-          {field('volume','Expected volume', <input {...props('volume')} type="number" inputMode="decimal" min="0" step="any" />)}
-          {field('unit','Volume unit', <select {...props('unit')}>{units.map(unit => <option key={unit}>{unit}</option>)}</select>)}
-          {field('followUp','Follow-up date', <input {...props('followUp')} type="date" />)}
+          {textFields.slice(0, 2).map(key => field(key, <input {...props(key)} ref={key === 'customer' ? firstField : undefined} maxLength={120} />))}
+          {field('mode', <select {...props('mode')}>{modes.map(mode => <option key={mode}>{mode}</option>)}</select>)}
+          {textFields.slice(2).map(key => field(key, <input {...props(key)} maxLength={80} />))}
+          {field('volume', <input {...props('volume')} type="number" inputMode="decimal" min="0" step="any" />)}
+          {field('unit', <select {...props('unit')}>{units.map(unit => <option key={unit}>{unit}</option>)}</select>)}
+          {field('followUp', <input {...props('followUp')} type="date" />)}
         </div>
-        <div className="form-actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary" type="submit">Save enquiry</button></div>
+        <div className="form-actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary" type="submit" disabled={recovered}>Save enquiry</button></div>
       </form>
     </Panel>}
     <Panel title="Enquiries" detail={shown.length + ' of ' + items.length + ' enquiries'}>
@@ -121,8 +131,8 @@ export function CRM() {
           const status = queue(item, today)
           return <tr key={item.id}><th scope="row">{item.customer}<small>{item.contact}</small></th><td>{item.origin} → {item.destination}<small>{item.mode}</small></td>
             <td>{item.volume} {item.unit}</td><td>{dateLabel(item.followUp)}<small className={status === 'Overdue' ? 'negative' : ''}>{status}</small></td>
-            <td><select aria-label={'Stage for ' + item.customer} value={item.stage} onChange={e => persist(changeStage(items, item.id, e.target.value as Stage))}>{stages.map(value => <option key={value}>{value}</option>)}</select></td>
-            <td><button type="button" className="text-button" onClick={event => open(event.currentTarget, item)} aria-label={'Edit ' + item.customer} disabled={Boolean(draft)}><Pencil size={15} /> Edit</button></td></tr>
+            <td><select aria-label={'Stage for ' + item.customer} value={item.stage} disabled={recovered || Boolean(draft)} onChange={e => persist({ original: item, stage: e.target.value as Stage })}>{stages.map(value => <option key={value}>{value}</option>)}</select></td>
+            <td><button type="button" className="text-button" onClick={event => open(event.currentTarget, item)} aria-label={'Edit ' + item.customer} disabled={recovered || Boolean(draft)}><Pencil size={15} /> Edit</button></td></tr>
         })}</tbody></table></TableScroll> : <Empty>{items.length ? 'No enquiries match this selection.' : 'No enquiries yet. Add one to start tracking follow-ups.'}</Empty>}
     </Panel>
   </>

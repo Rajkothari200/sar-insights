@@ -1,4 +1,6 @@
-export const STORAGE_KEY = 'sar-insights.enquiries.v1'
+export const STORAGE_KEY = import.meta.env.MODE === 'private'
+  ? 'sar-insights.private.enquiries.v1'
+  : 'sar-insights.enquiries.v1'
 export const stages = ['New','Quoted','Won','Lost'] as const
 export const modes = ['Air','Sea'] as const
 export const units = ['kg','CBM','TEU','Pallets'] as const
@@ -8,7 +10,7 @@ export type Draft = {
   volume: string; unit: string; followUp: string
 }
 export type Enquiry = Draft & { id: string; stage: Stage }
-const textFields = ['customer', 'contact', 'origin', 'destination'] as const
+export const textFields = ['customer', 'contact', 'origin', 'destination'] as const
 export const initialDraft: Draft = { customer: '', contact: '', mode: 'Sea', origin: '', destination: '', volume: '', unit: 'CBM', followUp: '' }
 export type Queue = 'Overdue' | 'Due today' | 'Upcoming' | 'Closed'
 
@@ -41,9 +43,13 @@ export function validate(draft: Draft) {
   return errors
 }
 
+export function draftFields({ customer, contact, mode, origin, destination, volume, unit, followUp }: Draft): Draft {
+  return { customer, contact, mode, origin, destination, volume, unit, followUp }
+}
+
 export function saveEnquiry(items: Enquiry[], draft: Draft, existingId?: string): Enquiry[] {
   if (Object.keys(validate(draft)).length) return items
-  const clean = { ...draft }
+  const clean = draftFields(draft)
   for (const key of textFields) clean[key] = clean[key].trim()
   if (existingId) return items.map(item => item.id === existingId ? { ...item, ...clean } : item)
   return [...items, { ...clean, id: crypto.randomUUID(), stage: 'New' }]
@@ -53,22 +59,52 @@ export function changeStage(items: Enquiry[], id: string, stage: Stage) {
   return items.map(item => item.id === id ? { ...item, stage } : item)
 }
 
-export function loadEnquiries(storage: Pick<Storage, 'getItem'>): { items: Enquiry[]; recovered: boolean } {
+function hasDraftFields(value: Record<string, unknown>): value is Draft {
+  return Object.keys(initialDraft).every(key => typeof value[key] === 'string')
+}
+
+export function loadEnquiries(storage: Pick<Storage, 'getItem'> = { getItem: key => localStorage.getItem(key) }): { items: Enquiry[]; recovered: boolean } {
   try {
     const raw = storage.getItem(STORAGE_KEY)
     if (raw === null) return { items: [], recovered: false }
     const decoded: unknown = JSON.parse(raw)
     if (!Array.isArray(decoded)) return { items: [], recovered: true }
     const seen = new Set<string>()
-    const items = decoded.filter((entry): entry is Enquiry => {
-      if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id || seen.has(entry.id)) return false
-      if (!stages.some(stage => stage === entry.stage) || Object.keys(initialDraft).some(key => typeof entry[key] !== 'string')) return false
+    const entries: unknown[] = decoded
+    const items = entries.filter((value): value is Enquiry => {
+      if (!value || typeof value !== 'object') return false
+      const entry = value as Record<string, unknown>
+      const { id } = entry
+      if (typeof id !== 'string' || !id.trim() || seen.has(id)) return false
+      if (!stages.some(stage => stage === entry.stage) || !hasDraftFields(entry)) return false
       if (Object.keys(validate(entry)).length) return false
-      seen.add(entry.id)
+      seen.add(id)
       return true
     })
     return { items, recovered: items.length !== decoded.length }
   } catch {
     return { items: [], recovered: true }
+  }
+}
+
+export type Change = { original?: Enquiry; draft: Draft } | { original: Enquiry; stage: Stage }
+
+// Re-read before writing so an earlier tab cannot silently replace a newer list.
+export function persistChange(change: Change) {
+  const latest = loadEnquiries()
+  if (latest.recovered) return { ...latest, warning: 'Saved entries could not be read. Changes were not saved.' }
+  const { original } = change
+  if (original && JSON.stringify(latest.items.find(item => item.id === original.id)) !== JSON.stringify(original)) {
+    return { ...latest, warning: 'This enquiry changed elsewhere. Your changes were not saved. Review the latest row before editing again.' }
+  }
+  const items = 'stage' in change
+    ? changeStage(latest.items, change.original.id, change.stage)
+    : saveEnquiry(latest.items, change.draft, original?.id)
+  if (items === latest.items) return { ...latest, warning: 'Invalid enquiry. Changes were not saved.' }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+    return { items, recovered: false, warning: '' }
+  } catch {
+    return { ...latest, warning: 'Changes were not saved. Check browser storage space and permissions, then retry.' }
   }
 }
