@@ -2,14 +2,14 @@ import type { Shipment } from './analytics'
 
 export type AuditExample = {
   row: number
-  job: string | null
-  branch: string | null
+  job: string | number | null
+  branch: string | number | null
   before: Record<string, unknown>
   after: Record<string, unknown> | null
 }
 export type Issue = {
   code: string; label: string; action: string; severity: string; metrics: string; recommendation: string
-  count: number; occurrences: number; branches: Record<string, number>; examples: AuditExample[]
+  count: number; occurrences: number; branches: Partial<Record<string, number>>; examples: AuditExample[]
 }
 export type Stage = {
   label: string; rows: number; comparable: number; revenue: number; profit: number

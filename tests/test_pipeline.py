@@ -139,3 +139,52 @@ def test_independent_check_detects_date_and_waterfall_corruption():
     data["quality"]["stages"][1]["profitDelta"] += 1
     with pytest.raises(ValueError, match="profitDelta"):
         check_bundle(data, cohorts, expected)
+
+
+def test_ledger_and_dashboard_round_at_the_same_grain():
+    record = BASE | {"revenue": 1.23456, "cost": 1}
+    data, _ = build(book(record, record | {"job_no": "T2"}))
+    final = data["quality"]["stages"][-1]
+    assert final["revenue"] == sum(s["revenue"] for s in data["shipments"]) == 24692
+    assert final["profit"] == sum(s["revenue"] - s["cost"] for s in data["shipments"]) == 4692
+
+
+def test_blank_dates_are_distinct_from_invalid_numeric_dates():
+    data, audit = build(book(BASE | {"invoice_date": "   ", "payment_date": None},
+                             BASE | {"job_no": "T2", "payment_date": 0},
+                             BASE | {"job_no": "T3", "payment_date": "  "}))
+    first, second, third = data["shipments"]
+    assert first["invoiceMissing"] and third["paymentMissing"]
+    assert not second["paymentMissing"] and second["paidDays"] is None
+    assert data["quality"]["missingDates"] == {"booking_date": 0, "invoice_date": 1, "payment_date": 2}
+    assert [(e["row"], e["code"]) for e in audit if e["code"] in ("unbilled", "date_unknown")] == [
+        (2, "unbilled"), (3, "date_unknown")]
+
+
+def test_numeric_identifiers_are_safe_for_string_filters_and_search():
+    data, _ = build(book(BASE | {"job_no": 0, "salesperson": 123, "origin": 456}))
+    assert data["shipments"][0]["salesperson"] == "123"
+    assert data["shipments"][0]["id"] == "0"
+    assert data["quality"]["unique"] == 1
+
+
+def test_unsafe_scaled_sums_stop_the_export():
+    huge = BASE | {"revenue": 500_000_000_000}
+    with pytest.raises(ValueError, match="safe integer"):
+        build(book(huge, huge | {"job_no": "T2"}))
+
+
+def test_checked_in_public_fixture_matches_the_fictional_generator():
+    import json
+    from pathlib import Path
+    from scripts.demo_data import demo_workbook
+
+    generated, _ = build(demo_workbook(), demo=True)
+    assert json.loads(Path("data/demo.json").read_text(encoding="utf8")) == generated
+
+
+def test_capitalization_variants_are_flagged_within_a_branch_without_merging():
+    data, audit = build(book(BASE, BASE | {"job_no": "B", "salesperson": "REP"},
+                             BASE | {"job_no": "C", "salesperson": "rep", "branch": "Mumbai"}))
+    assert [e["job"] for e in audit if e["code"] == "salesperson_case"] == ["T1", "B"]
+    assert [r["salesperson"] for r in data["shipments"]] == ["Rep", "REP", "rep"]

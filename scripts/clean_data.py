@@ -37,7 +37,7 @@ def main():
                          "severity", "affected_metrics", "source_recommendation"])
         for item in audit:
             label, action, severity, metrics, recommendation = ISSUES[item["code"]]
-            job, branch = (str(item[key] or "") for key in ("job", "branch"))
+            job, branch = (str(item[key]) if item[key] is not None else "" for key in ("job", "branch"))
             safe = lambda value: "'" + value if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
             writer.writerow([item["code"], label, item["row"], safe(job), safe(branch),
                              json.dumps(item["before"]), json.dumps(item["after"]),

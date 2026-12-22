@@ -15,6 +15,7 @@ ISSUES = {
     "text_cleanup": ("Field whitespace", "Fixed", "Low", "Filters", "Trim identifiers and dimensions before export."),
     "zone": ("Branch-zone mismatch", "Fixed", "High", "Zone attribution", "Verify the branch master and derive zone from branch."),
     "category": ("Unrecognized category or missing dimension", "Flagged", "High", "Grouping and eligibility", "Use the branch master and controlled lists for shipment entry."),
+    "salesperson_case": ("Salesperson capitalization variants", "Flagged", "Medium", "Salesperson ranking and filters", "Confirm identities with employee IDs. Exact spellings remain separate until verified."),
     "route": ("Suspicious route code", "Flagged", "Medium", "Audit only", "Verify codes against the routing master and shipment direction."),
     "date_text": ("Day-first text date", "Fixed", "Low", "Date metrics", "Export ISO dates with an explicit date schema."),
     "date_ambiguous": ("Two plausible native dates", "Flagged", "High", "Booking month and invoice metrics", "Both dates fit. Verify the inferred day and month against the ledger."),
@@ -79,8 +80,16 @@ def has_inversion_pattern(rows, field, epoch):
     return len(anchors) >= 2 and sum(value in anchors for value in native) > len(native) / 2
 
 
+def text_value(value):
+    return "" if value is None else str(value).strip()
+
+
+def is_blank(value):
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
 def parse_date(value, field, epoch, invert_native):
-    if value is None or value == "":
+    if is_blank(value):
         return None, None
     start, end = BOOKING_PERIOD if field == "booking_date" else EVENT_PERIOD
     try:
@@ -121,10 +130,18 @@ def decimal_value(value):
 
 def finances(raw):
     revenue, cost = (decimal_value(raw[k]) for k in ("revenue", "cost"))
-    rate = RATES.get(str(raw["currency"]).strip().upper())
+    rate = RATES.get(text_value(raw["currency"]).upper())
     if rate is None or revenue is None or cost is None or min(revenue, cost) < 0:
         return None
     return revenue * rate, cost * rate
+
+
+def scaled_amounts(raw):
+    # Dashboard and waterfall must sum the very same integer units.
+    pair = finances(raw)
+    if pair is None:
+        return None
+    return tuple(round(amount * SCALE) for amount in pair)
 
 
 def row_value(value):
@@ -134,12 +151,12 @@ def row_value(value):
 def bounds(raw_rows):
     values = defaultdict(list)
     for raw in raw_rows:
-        if raw["status"] == "Cancelled":
+        if text_value(raw["status"]) == "Cancelled":
             continue
         for field in ("revenue", "cost"):
             amount = decimal_value(raw[field])
             if amount is not None and amount >= 0:
-                values[(str(raw["currency"]).upper(), field)].append(amount)
+                values[(text_value(raw["currency"]).upper(), field)].append(amount)
     limits = {}
     for key, column in values.items():
         if len(column) >= 12:
@@ -171,15 +188,22 @@ def build(workbook, *, demo=False):
     for idx, raw in enumerate(raw_rows):
         context = row_context(idx, raw)
         key = tuple((type(value), value) for value in raw.values())
-        entry = {"raw": raw, "index": idx, "state": "retained", "money": finances(raw)}
+        entry = {"raw": raw, "index": idx, "state": "retained", "money": scaled_amounts(raw)}
         ledger.append(entry)
         if key in exact:
             entry["state"] = "duplicate"
             flag("duplicate", {"source": {k: row_value(v) for k, v in raw.items()}})
             continue
         exact.add(key)
-        identifier = str(raw["job_no"] or "").strip()
+        identifier = text_value(raw["job_no"])
         by_id[identifier].append(entry)
+
+    spellings = defaultdict(set)
+    for identifier, entries in by_id.items():
+        if identifier and len(entries) == 1:
+            source = entries[0]["raw"]
+            name = text_value(source["salesperson"])
+            spellings[text_value(source["branch"]), name.casefold()].add(name)
 
     for identifier, entries in by_id.items():
         for entry in entries:
@@ -195,6 +219,8 @@ def build(workbook, *, demo=False):
             changed = {k: v for k, v in raw.items() if isinstance(v, str) and v != clean[k]}
             if changed:
                 flag("text_cleanup", changed, {k: clean[k] for k in changed})
+            for key in ("branch", "zone", "salesperson", "mode", "direction", "status", "origin", "destination"):
+                clean[key] = text_value(raw[key])
             branch = clean["branch"]
             zone = BRANCH_ZONE.get(branch)
             if zone and clean["zone"] != zone:
@@ -208,6 +234,9 @@ def build(workbook, *, demo=False):
                     flag("category", {key: clean[key]})
             if not clean["salesperson"] or not clean["customer"]:
                 flag("category", {k: clean[k] for k in ("salesperson", "customer")})
+            name = clean["salesperson"]
+            if len(spellings[branch, name.casefold()]) > 1:
+                flag("salesperson_case", {"salesperson": name})
             pattern = {"Air": "[A-Z]{3}", "Sea": "[A-Z]{2}[A-Z0-9]{3}"}.get(clean["mode"])
             if pattern and (
                 not all(re.fullmatch(pattern, clean[k] or "") for k in ("origin", "destination"))
@@ -231,9 +260,9 @@ def build(workbook, *, demo=False):
                 flag("invoice_sequence", chronology)
             if bad_payment:
                 flag("payment_sequence", chronology)
-            if payment and not raw["invoice_date"]:
+            if payment and is_blank(raw["invoice_date"]):
                 flag("payment_no_invoice", chronology)
-            if clean["status"] == "Delivered" and not raw["invoice_date"]:
+            if clean["status"] == "Delivered" and is_blank(raw["invoice_date"]):
                 flag("unbilled", {"status": "Delivered", "invoice_date": None})
 
             money = entry["money"]
@@ -253,21 +282,21 @@ def build(workbook, *, demo=False):
                 if min(money) == 0:
                     flag("active_zero", source_money)
                 if revenue < cost:
-                    flag("margin", source_money, {"grossProfitINR": float(revenue - cost)})
-                if any(decimal_value(raw[k]) > limits.get((str(raw["currency"]).upper(), k), Decimal("Infinity"))
+                    flag("margin", source_money, {"grossProfitINR": (revenue - cost) / SCALE})
+                if any(decimal_value(raw[k]) > limits.get((text_value(raw["currency"]).upper(), k), Decimal("Infinity"))
                        for k in ("revenue", "cost")):
                     flag("outlier", source_money)
-            if money is not None and str(raw["currency"]).strip().upper() != "INR":
-                flag("fx", source_money, {"revenueINR": float(money[0]), "costINR": float(money[1])})
+            if money is not None and text_value(raw["currency"]).upper() != "INR":
+                flag("fx", source_money, {"revenueINR": money[0] / SCALE, "costINR": money[1] / SCALE})
             retained.append({
                 "id": identifier, "row": cell_rows[idx]["job_no"].row, "active": active,
                 **{key: clean[key] or "Unknown" for key in ("branch", "zone", "salesperson", "mode", "direction", "status")},
                 "booking": row_value(booking), "invoice": row_value(invoice), "payment": row_value(payment),
-                "invoiceMissing": not raw["invoice_date"], "paymentMissing": not raw["payment_date"],
+                "invoiceMissing": is_blank(raw["invoice_date"]), "paymentMissing": is_blank(raw["payment_date"]),
                 "invoiceUsable": bool(invoice and not bad_invoice),
                 "paidDays": (payment - invoice).days if payment and invoice and not bad_invoice and not bad_payment else None,
-                "revenue": round(money[0] * SCALE) if money is not None else None,
-                "cost": round(money[1] * SCALE) if money is not None else None,
+                "revenue": money[0] if money is not None else None,
+                "cost": money[1] if money is not None else None,
                 "original": source_money,
             })
     current = ledger
@@ -283,13 +312,16 @@ def build(workbook, *, demo=False):
             current = [item for item in current if item["state"] != exclusion]
         comparable = [item["money"] for item in current if item["money"] is not None]
         revenue = sum(pair[0] for pair in comparable)
-        profit = sum(pair[0] - pair[1] for pair in comparable)
+        cost = sum(pair[1] for pair in comparable)
+        if max(revenue, cost) > 2**53 - 1:
+            raise ValueError("Scaled INR totals exceed JavaScript safe integer precision")
+        profit = revenue - cost
         previous = stages[-1] if stages else None
         stages.append({
             "label": label, "rows": len(current), "comparable": len(comparable),
-            "revenue": round(revenue * SCALE), "profit": round(profit * SCALE),
-            "revenueDelta": round(revenue * SCALE) - previous["revenue"] if previous else 0,
-            "profitDelta": round(profit * SCALE) - previous["profit"] if previous else 0,
+            "revenue": revenue, "profit": profit,
+            "revenueDelta": revenue - previous["revenue"] if previous else 0,
+            "profitDelta": profit - previous["profit"] if previous else 0,
         })
 
     counts = Counter(entry["state"] for entry in ledger)
@@ -302,19 +334,19 @@ def build(workbook, *, demo=False):
         issues.append({
             "code": code, "label": label, "action": action, "severity": severity,
             "metrics": metrics, "recommendation": recommendation, "count": len({item["row"] for item in hits}),
-            "occurrences": len(hits), "branches": dict(branches.most_common()),
+            "occurrences": len(hits), "branches": dict(sorted(branches.items(), key=lambda pair: (-pair[1], pair[0]))),
             "examples": hits[:3],
         })
 
-    missing = {key: sum(not row[key] for row in raw_rows) for key in DATES}
+    missing = {key: sum(is_blank(row[key]) for row in raw_rows) for key in DATES}
     return {
         "asOf": AS_OF.isoformat(), "scale": SCALE, "demo": demo, "shipments": retained,
         "quality": {
-            "raw": len(ledger), "unique": len({str(row["job_no"]).strip() for row in raw_rows if row["job_no"]}),
+            "raw": len(ledger), "unique": len(set(by_id) - {""}),
             "retained": len(retained), "active": sum(row["active"] for row in retained),
             "duplicates": counts["duplicate"], "quarantined": counts["quarantined"],
             "cancelled": counts["cancelled"], "otherExcluded": counts["inactive"],
-            "currencyCounts": dict(Counter(row["currency"] for row in raw_rows)), "missingDates": missing,
+            "currencyCounts": dict(Counter(text_value(row["currency"]).upper() or "Unknown" for row in raw_rows)), "missingDates": missing,
             "issues": issues, "stages": stages, "rates": {key: str(val) for key, val in RATES.items()},
             "rateNote": RATE_NOTE,
         },
