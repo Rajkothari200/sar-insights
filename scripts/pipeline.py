@@ -17,7 +17,8 @@ ISSUES = {
     "category": ("Unrecognized category or missing dimension", "Flagged", "High", "Grouping and eligibility", "Use the branch master and controlled lists for shipment entry."),
     "route": ("Suspicious route code", "Flagged", "Medium", "Audit only", "Verify codes against the routing master and shipment direction."),
     "date_text": ("Day-first text date", "Fixed", "Low", "Date metrics", "Export ISO dates with an explicit date schema."),
-    "date_swap": ("Likely Excel day/month inversion", "Fixed", "High", "Booking month and invoice metrics", "Confirm inferred dates against the source system and export ISO dates."),
+    "date_ambiguous": ("Two plausible native dates", "Flagged", "High", "Booking month and invoice metrics", "Both dates fit. Verify the inferred day and month against the ledger."),
+    "date_swap": ("Likely Excel day/month inversion", "Flagged", "High", "Booking month and invoice metrics", "Confirm inferred dates against the source system and export ISO dates."),
     "date_unknown": ("Unresolved or out-of-period date", "Flagged", "High", "Date metrics", "Confirm the date against the original booking, invoice or receipt."),
     "invoice_sequence": ("Invoice precedes booking", "Flagged", "High", "Aging and paid days", "Verify both dates against booking and billing ledgers."),
     "payment_sequence": ("Payment precedes invoice", "Flagged", "High", "Aging and paid days", "Verify the invoice date and receipt posting in the ledger."),
@@ -61,6 +62,23 @@ def profile(workbook):
     return {"excelEpoch": workbook.epoch.date().isoformat(), "sheets": sheets}
 
 
+def has_inversion_pattern(rows, field, epoch):
+    """Require both day-first text and a majority of native cells with inversion evidence."""
+    text_days = []
+    native = []
+    for row in rows:
+        value = row[field]
+        if isinstance(value, str) and re.fullmatch(r"\d{2}/\d{2}/\d{4}", value.strip()):
+            text_days.append(int(value.strip()[:2]))
+        elif isinstance(value, date) or type(value) in (int, float):
+            native.append(value)
+    if not text_days or min(text_days) <= 12:
+        return False
+    # Only dates outside the window whose inverse fits count as anchors.
+    anchors = {value for value in native if parse_date(value, field, epoch, True)[1] == "date_swap"}
+    return len(anchors) >= 2 and sum(value in anchors for value in native) > len(native) / 2
+
+
 def parse_date(value, field, epoch, invert_native):
     if value is None or value == "":
         return None, None
@@ -81,9 +99,11 @@ def parse_date(value, field, epoch, invert_native):
                 return None, "date_unknown"
             result = value.date() if isinstance(value, datetime) else value
             action = None
-            if invert_native and result.day <= 12:
-                result = result.replace(month=result.day, day=result.month)
-                action = "date_swap" if result != (value.date() if isinstance(value, datetime) else value) else None
+            if invert_native and result.day <= 12 and result.day != result.month:
+                inverse = result.replace(month=result.day, day=result.month)
+                if start <= inverse <= end:
+                    action = "date_ambiguous" if start <= result <= end else "date_swap"
+                    result = inverse
         if start <= result <= end:
             return result, action
     except (ValueError, OverflowError, TypeError):
@@ -135,6 +155,7 @@ def build(workbook, *, demo=False):
     cell_rows = read_rows(sheet)
     raw_rows = [{key: cell.value for key, cell in row.items()} for row in cell_rows]
     limits = bounds(raw_rows)
+    invert = {field: not demo and has_inversion_pattern(raw_rows, field, workbook.epoch) for field in DATES}
     retained, audit = [], []
     exact = set()
     by_id = defaultdict(list)
@@ -197,7 +218,7 @@ def build(workbook, *, demo=False):
             dates = {}
             for key in DATES:
                 original = raw[key]
-                normalized, action = parse_date(original, key, workbook.epoch, invert_native=not demo)
+                normalized, action = parse_date(original, key, workbook.epoch, invert_native=invert[key])
                 dates[key] = normalized
                 if action or (key == "booking_date" and not normalized):
                     flag(action or "date_unknown", {key: row_value(original), "format": cell_rows[idx][key].number_format},

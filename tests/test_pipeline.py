@@ -1,10 +1,13 @@
 from datetime import date, datetime
 from decimal import Decimal
 
+import pytest
 from openpyxl import Workbook
+from openpyxl.utils.datetime import to_excel
 
 from scripts.config import FIELDS, SCALE
 from scripts.pipeline import build, finances, parse_date, profile
+from scripts.validate_data import check_bundle, derive_rows, source_cohorts
 
 BASE = dict(zip(FIELDS, [
     "T1", "05/09/2026", "Pune", "West", "Rep", "Account", "Sea", "Export",
@@ -48,7 +51,7 @@ def test_dates_and_ambiguity():
     assert parse_date("05/09/2026", "booking_date", epoch, True) == (date(2026, 9, 5), "date_text")
     assert parse_date("2026-09-05", "booking_date", epoch, True) == (date(2026, 9, 5), None)
     assert parse_date(datetime(2026, 5, 9), "booking_date", epoch, True) == (date(2026, 9, 5), "date_swap")
-    assert parse_date(datetime(2026, 10, 7), "booking_date", epoch, True) == (None, "date_unknown")
+    assert parse_date(datetime(2026, 10, 7), "booking_date", epoch, True) == (date(2026, 10, 7), None)
     assert parse_date(datetime(2026, 9, 17), "booking_date", epoch, True) == (date(2026, 9, 17), None)
     assert parse_date("31/09/2026", "booking_date", epoch, True) == (None, "date_unknown")
     assert parse_date("9/5/26", "booking_date", epoch, True) == (None, "date_unknown")
@@ -72,3 +75,67 @@ def test_workbook_row_numbers_survive_blank_separator():
     workbook = book(BASE, {}, BASE)
     _, audit = build(workbook)
     assert next(item for item in audit if item["code"] == "duplicate")["row"] == 4
+
+
+def test_native_inversion_is_conditional_and_preserves_valid_bookings():
+    # A mixed export contains a transposed cohort and genuine Excel dates.
+    values = ["15/09/2026", datetime(2026, 3, 9), datetime(2026, 4, 10),
+              datetime(2026, 6, 11), datetime(2026, 10, 4), datetime(2026, 9, 10)]
+    workbook = book(*(BASE | {"job_no": str(i), "booking_date": value}
+                      for i, value in enumerate(values)))
+    data, audit = build(workbook)
+    assert [row["booking"] for row in data["shipments"]] == [
+        "2026-09-15", "2026-09-03", "2026-10-04", "2026-11-06", "2026-10-04", "2026-10-09"
+    ]
+    assert [(row["row"], row["after"]) for row in audit if row["code"] == "date_ambiguous"] == [
+        (7, {"booking_date": "2026-10-09"})
+    ]
+    assert parse_date(to_excel(date(2026, 9, 7)), "booking_date", workbook.epoch, True) == (
+        date(2026, 9, 7), None)
+    assert parse_date(datetime(2026, 4, 5), "booking_date", workbook.epoch, True) == (None, "date_unknown")
+
+
+def test_clean_native_export_does_not_trigger_transposition():
+    data, _ = build(book(BASE | {"booking_date": datetime(2026, 9, 10),
+                                 "invoice_date": datetime(2026, 10, 11),
+                                 "payment_date": datetime(2026, 11, 12)}))
+    row = data["shipments"][0]
+    assert (row["booking"], row["invoice"], row["payment"], row["paidDays"]) == (
+        "2026-09-10", "2026-10-11", "2026-11-12", 32)
+
+
+def test_mixed_currency_waterfall_excludes_each_record_once():
+    usd = BASE | {"job_no": "USD1", "currency": "USD", "revenue": 2, "cost": 1}
+    aed = BASE | {"job_no": "AED1", "currency": "AED", "revenue": 1.23, "cost": 2.34}
+    cancelled = BASE | {"job_no": "C", "status": "Cancelled"}
+    data, _ = build(book(BASE, usd, usd, aed, cancelled))
+    stages = data["quality"]["stages"]
+    assert [(s["rows"], s["revenue"], s["profit"]) for s in stages] == [
+        (5, 5684745, 1943035), (4, 3984745, 1093035), (4, 3984745, 1093035),
+        (3, 2984745, 843035), (3, 2984745, 843035), (3, 2984745, 843035),
+    ]
+    assert stages[1]["revenueDelta"] == -170 * SCALE
+    assert stages[3]["profitDelta"] == -25 * SCALE
+
+
+def test_exact_copy_plus_conflicting_version_quarantines_both_survivors():
+    changed = BASE | {"job_no": " T1 ", "currency": "USD"}
+    data, audit = build(book(BASE, changed, BASE))
+    assert data["shipments"] == []
+    assert [(e["row"], e["code"]) for e in audit] == [(4, "duplicate"), (2, "conflict"), (3, "conflict")]
+    assert data["quality"]["stages"][-1]["revenue"] == 0
+
+
+def test_independent_check_detects_date_and_waterfall_corruption():
+    record = BASE | {"booking_date": datetime(2026, 9, 7), "invoice_date": "16/09/2026"}
+    workbook = book(record, record)
+    cohorts = source_cohorts(workbook.active)
+    expected = derive_rows(cohorts[2])
+    data, _ = build(workbook)
+    check_bundle(data, cohorts, expected)
+    data["shipments"][0]["booking"] = None
+    with pytest.raises(ValueError, match="booking on 1 rows"):
+        check_bundle(data, cohorts, expected)
+    data["quality"]["stages"][1]["profitDelta"] += 1
+    with pytest.raises(ValueError, match="profitDelta"):
+        check_bundle(data, cohorts, expected)

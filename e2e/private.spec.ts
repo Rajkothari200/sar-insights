@@ -15,9 +15,22 @@ for (const item of cases) {
     const card = (name: string) => page.locator('.kpi').filter({ has: page.getByRole('heading', { name, exact: true }) })
     await expect(card('Total revenue').locator('strong')).toHaveAttribute('title', money.format(item.revenue))
     await expect(card('Gross profit').locator('strong')).toHaveAttribute('title', money.format(item.profit))
-    await expect(card('GP margin')).toContainText(decimal.format(item.margin) + '%')
-    await expect(card('Eligible jobs')).toContainText(new Intl.NumberFormat('en-IN').format(item.jobs))
-    await expect(card('Avg. payment days')).toContainText(decimal.format(item.days) + ' d')
-    await expect(card('Avg. payment days')).toContainText(item.paid + ' valid paid jobs')
+    await expect(card('GP margin').locator('strong')).toHaveText(decimal.format(item.margin) + '%')
+    await expect(card('Eligible jobs').locator('strong')).toHaveText(new Intl.NumberFormat('en-IN').format(item.jobs))
+    await expect(card('Avg. payment days').locator('strong')).toHaveText(decimal.format(item.days) + ' d')
+    await expect(card('Avg. payment days').locator('p')).toHaveText(item.paid + ' valid paid jobs')
   })
 }
+
+test('quality report reconciles to the independent total and labels date uncertainty', async ({ page }) => {
+  await page.goto('/#quality')
+  const all = cases.find(item => item.label === 'all')!
+  const finalStage = page.getByRole('row', { name: /^Finance eligible/ })
+  await expect(finalStage.getByRole('cell').nth(2)).toHaveText(money.format(all.revenue))
+  await expect(finalStage.getByRole('cell').nth(4)).toHaveText(money.format(all.profit))
+  await expect(page.getByText(/1 AED = .*23\.15/)).toContainText('1 AED = ₹23.15')
+  const dual = page.locator('summary').filter({ hasText: 'Two plausible native dates' })
+  await expect(dual).toContainText('Flagged')
+  await dual.click()
+  await expect(page.getByText(/Both dates fit/)).toBeVisible()
+})
