@@ -10,11 +10,11 @@ Validated on Windows using Python 3.10.11, Node 24.16.0, Vite 8.4.5 and Chrome.
 | `npm test` | 8 passed. Covers KPI formulas, shared filters and exception boundaries, plus CRM validation and storage. |
 | `npm run lint` and `npm run typecheck` | Passed. |
 | `npm run build` and `npm run build:private` | Passed. Both builds reported a large chart-and-data entry chunk. Public JS was about 216 kB compressed. |
-| `SAR_BROWSER=chrome` with `npm run test:e2e` | 3 passed. Checked navigation, all filter controls, charts, sorting, audit details, CRM create/edit/stage/reload, corrupt storage recovery, and 375 px mobile layout. |
+| `SAR_BROWSER=chrome` with `npm run test:e2e` | 5 passed. Checked six shipment filters, table sorting, zone drill-down, chart values, exception search and category totals, empty-state recovery, audit details and CRM. Checked mobile navigation and report widths at 320, 375 and 768 pixels. |
 | `SAR_VERIFY_PRIVATE=1` with the Chrome browser suite | 9 passed. The five workbook KPIs matched independently calculated expectations across eight scenarios covering the entire active cohort, each month, one zone, one branch, one salesperson and combined filters. The ninth test checks reconciliation, inferred-date labels and currency rendering. |
 | Production smoke test | Public HTTPS returned the exact deployed build bytes for HTML, JS, CSS and the favicon. Chrome exercised filtered charts, the reconciliation page, CRM persistence and the SPA fallback using those live responses. |
 
-Desktop and mobile screenshots were captured and reviewed. Private verification files include the eight full expected result sets and three automated source-row checks with their original and converted amounts.
+Desktop and mobile screenshots were captured and reviewed. See [Product design review](PRODUCT_REVIEW.md). Private verification files include the eight full expected result sets and three automated source-row checks with their original and converted amounts.
 
 ## Follow-up data review
 

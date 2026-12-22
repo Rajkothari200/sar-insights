@@ -1,10 +1,17 @@
 import { ChevronDown, FileCheck2 } from 'lucide-react'
-import { Panel } from './components'
+import { Panel, TableScroll } from './components'
 import type { Bundle } from './data'
 import { dateLabel, integer, metric, money } from './format'
 
-const original = (value: Record<string, unknown> | null) => value ? Object.entries(value).map(([key, val]) =>
-  key + ' = ' + (val === null ? 'blank' : typeof val === 'object' ? JSON.stringify(val) : String(val))).join(' · ') : '—'
+function AuditValues({ value }: { value: Record<string, unknown> | null }) {
+  if (!value) return <>—</>
+  const entries = Object.entries(value).flatMap<[string, unknown]>(([key, item]) =>
+    key === 'source' && item && typeof item === 'object' ? Object.entries(item) : [[key, item]])
+  return <dl className="audit-values">{entries.map(([key, item]) => <div key={key}>
+    <dt>{key.replaceAll('_', ' ')}</dt>
+    <dd>{item === null ? 'Blank' : typeof item === 'object' ? JSON.stringify(item) : String(item)}</dd>
+  </div>)}</dl>
+}
 
 export function Quality({ data }: { data: Bundle }) {
   const { quality, scale, demo } = data
@@ -18,20 +25,20 @@ export function Quality({ data }: { data: Bundle }) {
       ['Quarantined', quality.quarantined], ['Cancelled', quality.cancelled], ['Other exclusions', quality.otherExcluded],
     ].map(([label, count]) => <article className="panel mini-card" key={label}><span>{label}</span><strong>{integer.format(Number(count))}</strong></article>)}</div>
     <Panel title="Financial reconciliation" detail="Sequential adjustments on the same INR conversion basis">
-      <div className="table-scroll"><table><thead><tr>{['Stage','Rows','Comparable rows','Revenue','Revenue change','Gross profit','GP change'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>
+      <TableScroll label="Financial reconciliation"><table><thead><tr>{['Stage','Rows','Comparable rows','Revenue','Revenue change','Gross profit','GP change'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>
         {quality.stages.map((stage, index) => <tr key={stage.label}><th scope="row">{stage.label}</th><td>{integer.format(stage.rows)}</td><td>{integer.format(stage.comparable)}</td><td>{money(stage.revenue, scale)}</td><td>{index ? money(stage.revenueDelta, scale) : '—'}</td><td>{money(stage.profit, scale)}</td><td>{index ? money(stage.profitDelta, scale) : '—'}</td></tr>)}
-      </tbody><tfoot><tr><th scope="row" colSpan={3}>Net change</th><td colSpan={2}>{delta(raw.revenue, clean.revenue)}</td><td colSpan={2}>{delta(raw.profit, clean.profit)}</td></tr></tfoot></table></div>
+      </tbody><tfoot><tr><th scope="row" colSpan={3}>Net change</th><td colSpan={2}>{delta(raw.revenue, clean.revenue)}</td><td colSpan={2}>{delta(raw.profit, clean.profit)}</td></tr></tfoot></table></TableScroll>
       <p className="chart-note">Raw comparable includes exact repeats, conflicting versions and cancellations with usable amounts. {raw.rows - raw.comparable} raw rows lack a comparable amount pair.</p>
     </Panel>
     <Panel title="Findings and source corrections" detail="Expand a finding to review examples and branch attribution">
       {quality.issues.map(issue => <details className="issue" key={issue.code}>
-        <summary><span>{issue.label}<small>{issue.metrics}</small></span><span className="issue-count">{integer.format(issue.count)} rows</span><span className="tag">{issue.action}</span><ChevronDown size={16} /></summary>
+        <summary><span>{issue.label}<small>{issue.metrics}</small></span><span className="issue-count">{integer.format(issue.count)} {issue.count === 1 ? 'row' : 'rows'}</span><span className="tag">{issue.action}</span><ChevronDown size={16} /></summary>
         <div className="issue-content">
           <p><strong>{issue.severity} priority.</strong> {issue.recommendation}</p>
-          <p>{issue.occurrences} observations. Branches affected · {Object.entries(issue.branches).map(([branch, count]) => branch + ' ' + count).join(', ')}.</p>
-          <div className="table-scroll"><table><thead><tr>{['Row','Job','Branch','Source value','Cleaned value'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>
-            {issue.examples.map((row, index) => <tr key={row.row + '-' + index}><th scope="row">{row.row}</th><td>{row.job ?? '—'}</td><td>{row.branch ?? '—'}</td><td className="audit-value">{original(row.before)}</td><td className="audit-value">{original(row.after)}</td></tr>)}
-          </tbody></table></div>
+          <p>{integer.format(issue.occurrences)} {issue.occurrences === 1 ? 'observation' : 'observations'}. Branches affected · {Object.entries(issue.branches).map(([branch, count]) => branch + ' ' + count).join(', ')}.</p>
+          <TableScroll label={issue.label + ' examples'}><table><thead><tr>{['Row','Job','Branch','Source value','Cleaned value'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>
+            {issue.examples.map((row, index) => <tr key={row.row + '-' + index}><th scope="row">{row.row}</th><td>{row.job ?? '—'}</td><td>{row.branch ?? '—'}</td><td className="audit-value"><AuditValues value={row.before} /></td><td className="audit-value"><AuditValues value={row.after} /></td></tr>)}
+          </tbody></table></TableScroll>
         </div>
       </details>)}
     </Panel>

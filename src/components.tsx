@@ -12,11 +12,15 @@ export function Panel({ title, detail, action, children }: { title: string; deta
   </section>
 }
 
-export function SortHeader({ name, selected, descending, onClick }: {
-  name: string; selected: boolean; descending: boolean; onClick: () => void
+export function SortHeader({ name, selected, descending, onClick, numeric = false }: {
+  name: string; selected: boolean; descending: boolean; numeric?: boolean; onClick: () => void
 }) {
   const Icon = descending ? ArrowDown : ArrowUp
-  return <th scope="col" aria-sort={selected ? descending ? 'descending' : 'ascending' : undefined}>
+  return <th scope="col" className={numeric ? 'numeric' : undefined} aria-sort={selected ? descending ? 'descending' : 'ascending' : undefined}>
     <button className="table-sort" onClick={onClick}>{name}{selected && <Icon size={13} aria-hidden="true" />}</button>
   </th>
+}
+
+export function TableScroll({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>{children}</div>
 }

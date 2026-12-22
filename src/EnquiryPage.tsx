@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CalendarClock, Pencil, Plus } from 'lucide-react'
-import { Empty, Panel } from './components'
+import { Empty, Panel, TableScroll } from './components'
 import { changeStage, initialDraft, loadEnquiries, localDay, modes, queue, saveEnquiry, stages, STORAGE_KEY, units, validate } from './crm'
 import type { Draft, Enquiry, Queue, Stage } from './crm'
 import { dateLabel } from './format'
@@ -21,6 +21,9 @@ export function CRM() {
   const [stage, setStage] = useState<Stage | ''>('')
   const [due, setDue] = useState<Queue | ''>('')
   const firstField = useRef<HTMLInputElement>(null)
+  const searchField = useRef<HTMLInputElement>(null)
+  const formTrigger = useRef<HTMLButtonElement>(null)
+  const createButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const refresh = () => setToday(localDay())
@@ -39,12 +42,21 @@ export function CRM() {
     }
   }
 
-  function open(item?: Enquiry) {
+  function open(trigger: HTMLButtonElement, item?: Enquiry) {
+    formTrigger.current = trigger
     const values = item ? Object.fromEntries(Object.keys(initialDraft).map(key => [key, item[key as keyof Draft]])) as Draft : { ...initialDraft }
     setId(item?.id)
     setErrors({})
     setDraft(values)
     requestAnimationFrame(() => firstField.current?.focus())
+  }
+
+  function close() {
+    setDraft(null)
+    requestAnimationFrame(() => {
+      const target = formTrigger.current?.isConnected ? formTrigger.current : createButton.current
+      target?.focus()
+    })
   }
 
   function submit(event: FormEvent) {
@@ -58,7 +70,7 @@ export function CRM() {
       return
     }
     persist(saveEnquiry(items, draft, id))
-    setDraft(null)
+    close()
   }
 
   function field(key: keyof Draft, label: string, control: React.ReactNode) {
@@ -78,7 +90,10 @@ export function CRM() {
     .sort((a,b) => a.followUp.localeCompare(b.followUp))
 
   return <>
-    <div className="notice"><CalendarClock size={18} /><p>Enquiries are stored in this browser. They stay here between visits and are specific to this browser and device. Use fictional contact details in the demo.</p></div>
+    <div className="crm-intro">
+      <div className="notice"><CalendarClock size={18} /><p>Enquiries are saved in this browser. Use fictional contact details in the demo.</p></div>
+      <button ref={createButton} className="primary" type="button" onClick={event => open(event.currentTarget)} disabled={Boolean(draft)}><Plus size={16} /> New enquiry</button>
+    </div>
     {warning && <p role="status" className="notice warning">{warning}</p>}
     <div className="exception-cards">{queueLabels.map(label => <button key={label} aria-pressed={due === label} className="panel mini-card queue-card" onClick={() => setDue(due === label ? '' : label)}><span>{label}</span><strong>{items.filter(item => queue(item, today) === label).length}</strong></button>)}</div>
     {draft && <Panel title={id ? 'Edit enquiry' : 'New enquiry'}>
@@ -91,24 +106,24 @@ export function CRM() {
           {field('unit','Volume unit', <select {...props('unit')}>{units.map(unit => <option key={unit}>{unit}</option>)}</select>)}
           {field('followUp','Follow-up date', <input {...props('followUp')} type="date" />)}
         </div>
-        <div className="form-actions"><button type="button" className="secondary" onClick={() => setDraft(null)}>Cancel</button><button className="primary" type="submit">Save enquiry</button></div>
+        <div className="form-actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary" type="submit">Save enquiry</button></div>
       </form>
     </Panel>}
-    <Panel title="Enquiries" detail={shown.length + ' of ' + items.length + ' enquiries'}
-      action={<button className="primary" type="button" onClick={() => open()} disabled={Boolean(draft)}><Plus size={16} /> New enquiry</button>}>
+    <Panel title="Enquiries" detail={shown.length + ' of ' + items.length + ' enquiries'}>
       <div className="toolbar">
-        <label>Search enquiries<input type="search" placeholder="Customer, contact or route" value={search} onChange={e => setSearch(e.target.value)} /></label>
-        <label>Stage<select value={stage} onChange={e => setStage(e.target.value as Stage | '')}><option value="">All stages</option>{stages.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>Follow-up<select value={due} onChange={e => setDue(e.target.value as Queue | '')}><option value="">All follow-ups</option>{[...queueLabels, 'Closed'].map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Search enquiries<input ref={searchField} type="search" placeholder="Customer, contact or route" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <label>Stage<select aria-label="Stage filter" value={stage} onChange={e => setStage(e.target.value as Stage | '')}><option value="">All stages</option>{stages.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Follow-up<select aria-label="Follow-up filter" value={due} onChange={e => setDue(e.target.value as Queue | '')}><option value="">All follow-ups</option>{[...queueLabels, 'Closed'].map(value => <option key={value}>{value}</option>)}</select></label>
+        {(search || stage || due) && <button className="text-button" onClick={() => { setSearch(''); setStage(''); setDue(''); searchField.current?.focus() }}>Clear enquiry filters</button>}
       </div>
-      {shown.length ? <div className="table-scroll"><table><thead><tr>{['Customer', 'Route', 'Expected volume', 'Follow-up', 'Stage', 'Actions'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+      {shown.length ? <TableScroll label="Enquiries"><table><thead><tr>{['Customer', 'Route', 'Expected volume', 'Follow-up', 'Stage', 'Actions'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{shown.map(item => {
           const status = queue(item, today)
           return <tr key={item.id}><th scope="row">{item.customer}<small>{item.contact}</small></th><td>{item.origin} → {item.destination}<small>{item.mode}</small></td>
             <td>{item.volume} {item.unit}</td><td>{dateLabel(item.followUp)}<small className={status === 'Overdue' ? 'negative' : ''}>{status}</small></td>
             <td><select aria-label={'Stage for ' + item.customer} value={item.stage} onChange={e => persist(changeStage(items, item.id, e.target.value as Stage))}>{stages.map(value => <option key={value}>{value}</option>)}</select></td>
-            <td><button type="button" className="text-button" onClick={() => open(item)} aria-label={'Edit ' + item.customer} disabled={Boolean(draft)}><Pencil size={15} /> Edit</button></td></tr>
-        })}</tbody></table></div> : <Empty>{items.length ? 'No enquiries match this selection.' : 'No enquiries yet. Add one to start tracking follow-ups.'}</Empty>}
+            <td><button type="button" className="text-button" onClick={event => open(event.currentTarget, item)} aria-label={'Edit ' + item.customer} disabled={Boolean(draft)}><Pencil size={15} /> Edit</button></td></tr>
+        })}</tbody></table></TableScroll> : <Empty>{items.length ? 'No enquiries match this selection.' : 'No enquiries yet. Add one to start tracking follow-ups.'}</Empty>}
     </Panel>
   </>
 }
