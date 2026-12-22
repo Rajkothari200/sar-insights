@@ -196,3 +196,8 @@ td select { min-width: 84px; }
 .audit-values div { display: grid; grid-template-columns: minmax(70px, .8fr) minmax(70px, 1.2fr); gap: 8px; }
 .audit-values dt { color: var(--muted); }
 .audit-values dd { margin: 0; font-weight: 550; }
+
+.assessment-import { color: var(--muted); margin-bottom: 14px; font-size: 0.875rem; }
+.assessment-import summary { cursor: pointer; color: var(--blue); width: fit-content; }
+.assessment-import p { margin-block: 0.5rem; }
+.assessment-import input { display: block; width: 100%; margin-block: 0.5rem; }

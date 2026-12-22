@@ -13,12 +13,12 @@ function AuditValues({ value }: { value: Record<string, unknown> | null }) {
   </div>)}</dl>
 }
 
-export function Quality({ data }: { data: Bundle }) {
+export function Quality({ data, assessment }: { data: Bundle; assessment: boolean }) {
   const { quality, scale, demo } = data
   const raw = quality.stages[0], clean = quality.stages.at(-1)!
   const delta = (before: number, after: number) => money(after - before, scale) + ' (' + metric(before ? (after - before) * 100 / before : null, '%') + ')'
   return <>
-    <div className="notice"><FileCheck2 size={19} /><p>{demo ? 'This report uses fictional shipments generated for the public demo.' : 'This report covers the original workbook. Audit examples contain private workbook values.'} Counts cover the full dataset.</p></div>
+    <div className="notice"><FileCheck2 size={19} /><p>{demo ? 'This report uses fictional shipments generated for the public demo.' : assessment ? 'This report uses de-identified assessment data. The accompanying Part B report includes treatment rationale and the branch action plan.' : 'This report covers the original workbook. Audit examples contain private workbook values.'} Counts cover the full dataset.</p></div>
     <div className="quality-counts">{[
       ['Raw rows', quality.raw], ['Retained jobs', quality.retained], ['Active jobs', quality.active],
       ['Finance eligible', clean.comparable], ['Exact repeats removed', quality.duplicates],

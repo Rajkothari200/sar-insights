@@ -2,9 +2,11 @@ import { Component, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Building2, ChevronRight, ClipboardCheck, LayoutDashboard, Menu, Package, TriangleAlert, Users, X } from 'lucide-react'
-import data from 'virtual:sar-data'
+import initialData from 'virtual:sar-data'
 import { categories, filterOptions, filterShipments, UNKNOWN_MONTH, updateFilter } from './analytics'
 import type { Category, Filters } from './analytics'
+import { readAssessment } from './assessment'
+import type { Bundle } from './data'
 import { CRM } from './EnquiryPage'
 import { ExceptionView, Filterbar, Overview, Performance } from './Dashboard'
 import { dateLabel, monthLabel } from './format'
@@ -38,6 +40,24 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 function App() {
   const [{ page, category }, setRoute] = useState(readPage)
+  const [assessment, setAssessment] = useState<Bundle>()
+  const [importError, setImportError] = useState('')
+  const [importing, setImporting] = useState(false)
+  const data = assessment ?? initialData
+
+  async function importAssessment(file: File) {
+    setImporting(true)
+    setImportError('')
+    try {
+      setAssessment(await readAssessment(file))
+      setFilters({})
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'Could not read the assessment file.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const [filters, setFilters] = useState<Filters>({})
   const [menu, setMenu] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -93,18 +113,33 @@ function App() {
       <header className="topbar"><div className="breadcrumbs">
         <button type="button" ref={menuButton} className="menu-toggle" aria-label={menu ? 'Close navigation' : 'Open navigation'} aria-controls="primary-nav" aria-expanded={menu} onClick={toggleMenu}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
         <span>{current.group}</span><ChevronRight size={13} /><strong>{current.label}</strong>
-      </div><span className="dataset-label"><span className="dataset-dot" />{data.demo ? 'Fictional demo data' : 'Private source workbook'}</span></header>
+      </div><span className="dataset-label"><span className="dataset-dot" />{assessment ? 'Assessment data — de-identified' : data.demo ? 'Fictional demo data' : 'Private source workbook'}</span></header>
       <main className="content" id="main" ref={main} tabIndex={-1}>
         <div className="page-title">
           <h1 ref={heading} tabIndex={-1}>{current.title}</h1>
           {page === 'overview' ? <p>{period && 'Bookings · ' + period + ' · '}Snapshot {dateLabel(data.asOf)}</p> : <p>{current.detail}</p>}
         </div>
+        {initialData.demo && page === 'overview' && <details className="assessment-import" open={assessment ? true : undefined}>
+          <summary>Open assessment data</summary>
+          <p>Choose the JSON attachment supplied to authorized reviewers. It stays in this tab and clears on reload.</p>
+          <label>Assessment JSON <input type="file" accept=".json,application/json" disabled={importing} onChange={event => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file) void importAssessment(file)
+          }} /></label>
+          {importError && <p role="alert">{importError}</p>}
+          {assessment && <button type="button" className="text-button" disabled={importing} onClick={() => {
+            setAssessment(undefined)
+            setFilters({})
+            setImportError('')
+          }}>Return to fictional demo</button>}
+        </details>}
         {analytics && <Filterbar records={data.shipments} filters={filters} onChange={(key, value) => setFilters(prev => updateFilter(data.shipments, prev, key, value))} onReset={() => setFilters({})} />}
         {page === 'overview' && <Overview records={records} scale={data.scale} asOf={data.asOf} />}
         {page === 'performance' && <Performance key="performance" records={records} scale={data.scale} onZone={zone => setFilters(prev => updateFilter(data.shipments, prev, 'zone', zone))} />}
         {page === 'salespeople' && <Performance key="salespeople" records={records} scale={data.scale} salespeople />}
         {page === 'exceptions' && <ExceptionView key={category ?? 'all'} records={records} scale={data.scale} asOf={data.asOf} initial={category} />}
-        {page === 'quality' && <Quality data={data} />}
+        {page === 'quality' && <Quality data={data} assessment={Boolean(assessment)} />}
         {page === 'crm' && <CRM />}
       </main>
     </div>

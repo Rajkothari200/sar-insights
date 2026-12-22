@@ -6,7 +6,7 @@ const baseURL = 'http://127.0.0.1:' + port
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: privateSource ? '**/private.spec.ts' : '**/demo.spec.ts',
+  testMatch: privateSource ? '**/private.spec.ts' : process.env.SAR_VERIFY_ASSESSMENT === '1' ? ['**/demo.spec.ts', '**/assessment.spec.ts'] : '**/demo.spec.ts',
   use: {
     baseURL, actionTimeout: 5000,
     ...(process.env.SAR_BROWSER ? { channel: process.env.SAR_BROWSER } : {}),

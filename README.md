@@ -8,6 +8,12 @@ Logistics intelligence and enquiry tracking for the SAR Logistics engineering as
 - **Part B** · Review workbook findings and examples, branch corrections, and a sequential before-and-after INR reconciliation.
 - **Part C** · Log, edit and search enquiries, update sales stages, and review overdue and due-today follow-ups.
 
+## Review the assessment data
+
+The hosted app opens in fictional demo mode. Authorized reviewers can open **Overview → Open assessment data** and select the separately supplied `SAR-Insights-Assessment.json` attachment. The banner changes to **Assessment data — de-identified**. The app verifies and reads the file in the tab and clears it on reload. Use **Data Quality** for the workbook findings and reconciliation, and the separately supplied `DATA_QUALITY_REPORT.md` for the complete Part B report and branch action plan. Both attachments contain source-derived financial and shipment information and are for authorized direct sharing.
+
+The stack is React, strict TypeScript, Vite, Recharts, Tailwind CSS and Python with openpyxl. The public build runs on Vercel. Verification uses pytest, Vitest, ESLint, TypeScript and Playwright.
+
 ## Run locally
 
 Use Node 22.12+ and Python 3.10+. The public build uses a deterministic fictional dataset with independently generated figures, dates and identifiers. The same analytics and quality components render the original workbook in private mode.
@@ -44,6 +50,8 @@ npm run test:e2e
 Remove-Item Env:SAR_VERIFY_PRIVATE
 ```
 
+To regenerate the private reviewer files for this assessment snapshot, run `python -m scripts.prepare_review` after cleaning and verification. For the additional browser import test, set `SAR_VERIFY_ASSESSMENT=1` with private mode switched off. The report and JSON are created under the ignored `private/submission/` directory.
+
 The private browser suite uses the expectations produced by `scripts.validate_data`. On a machine with Chrome already installed, set `SAR_BROWSER=chrome` for Playwright. Use `npm run build:private` for a local-only production bundle. Vercel uses `npm run build`, output `dist` and the rewrite in `vercel.json`. See [Vercel’s Vite documentation](https://vercel.com/docs/frameworks/frontend/vite).
 
 ## Reporting decisions
@@ -57,6 +65,8 @@ The pipeline groups exact repeated records, quarantines conflicting job records 
 The current tracker is a browser-local demo. Use fictional contacts only. Demo and private mode now have separate keys on the same origin. Earlier entries stay under the demo key. Clearing browser storage removes the entries. Read-only recovery protects malformed records. See the [pre-production review and access policy test plan](docs/ARCHITECTURE.md#production-readiness).
 
 In production, use Supabase Auth and a PostgreSQL `enquiries` table with UUID primary key, `owner_id uuid not null references auth.users(id)`, a required branch reference, version, customer and contact fields, mode, route, positive numeric volume and unit, stage, and a `follow_up date`. Index `(owner_id, stage, follow_up)`. On the server, validate the session and assign the owner from the authenticated identity. Enable RLS, restrict access to the authenticated role, and use `owner_id = (select auth.uid())` in SELECT and UPDATE `USING` policies and INSERT and UPDATE `WITH CHECK` policies. Require active branch membership, prevent owner or branch changes by clients, and limit managers to authorized branch reads through a server-managed membership table. Keep privileged credentials server-side and test cross-user reads and writes. [Supabase RLS documentation](https://supabase.com/docs/guides/database/postgres/row-level-security)
+
+The snapshot uses illustrative FX and provisional interpretations of ambiguous Excel dates. CRM storage belongs to the browser profile and lacks a shared server or transactional writes. The build reports a bundle-size warning.
 
 With another week, reconcile the inferred dates and reference FX against branch ledgers, add versioned recurring ingestion with source checks, and ship shared CRM storage with owner and manager policy tests.
 

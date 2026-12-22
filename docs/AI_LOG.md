@@ -1,13 +1,14 @@
 # AI log
 
-Tool used throughout this implementation: OpenAI Codex (GPT-6), including its PowerShell, Python, Git and Playwright integrations. The first four excerpts below are from Raj’s supplied master prompt. The observed errors were detected by execution or automated checks during the session. Candidate validation is separate.
+Tool used throughout this implementation: OpenAI Codex (GPT-6), including its PowerShell, Python, Git and Playwright integrations. Each excerpt below comes from a distinct user prompt. The observed errors were detected by execution or automated checks during the session. Candidate validation is separate.
 
-| Prompt excerpt | Approach and result |
-|---|---|
-| “Inspect the actual Excel workbook, including every worksheet, all columns, native cell types, number formats, dates, missing values and all records.” | Used openpyxl to inspect value types and formats, then compared date hypotheses across the workbook. The profile tool now records every column’s type and format counts. |
-| “Do not automatically swap day and month solely to make records fit the expected reporting period.” | Compared as-stored chronology against candidate transformations and treated out-of-range values as unresolved. Preserved workbook cell values in the audit. |
-| “Never average individual shipment GP percentages.” | Implemented aggregate revenue and GP using paired amounts. Compared Python finance totals to Chrome. The follow-up audit below identified a gap in the original date checks. |
-| “Use a versioned storage key and safe JSON parsing.” | Implemented local browser storage and validated decoded records. Tested stages, editing, reload and malformed JSON. |
+| Prompt | Actual excerpt | What it led to |
+|---|---|---|
+| Master implementation brief | “Inspect the actual Excel workbook, including every worksheet, all columns, native cell types, number formats, dates, missing values and all records.” | Built the typed Excel profile, cleaning pipeline, report and verified dashboard. |
+| Independent data audit | “Do not assume the previous AI-generated cleaning pipeline is correct.” | Found dropped bookings and rebuilt the verifier to derive expected results from Excel. |
+| Zonal-head product review | “Review the running application from the perspective of someone who has only two minutes before a weekly management meeting.” | Elevated exceptions and exact values, improved mobile filters and verified navigation in Chrome. |
+| CTO pre-production review | “Review the CRM's persistence behavior and the proposed production authentication and authorization design.” | Reproduced stale writes and data loss on save failures. Added recovery guards and clarified policy requirements. |
+| Final submission review | “The reviewer should be able to inspect the actual assessment results, not just fictional examples.” | Prepared a private de-identified attachment, a browser-local import and a source-specific Part B report. |
 
 ## Mistakes caught
 

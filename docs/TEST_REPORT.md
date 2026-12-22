@@ -33,3 +33,9 @@ The corrected test expectations failed against the previous date parser in three
 All 45 automated tests passed after the fixes. The public demo generator reproduces the checked-in fixture and the release has the same fictional values as the previous version. Branch counts with equal frequencies now use a deterministic secondary sort. The public build checks the reviewed fixture digest and static file list. The local source workbook was used to compare job references, customer names and salesperson labels against Git history, working files and public build bytes without printing those identifiers.
 
 These checks cover literal, case-insensitive source matches, repository paths, app configuration, registry URLs and the published frontend files. They cannot guarantee detection of transformed material or every possible secret. Git author metadata remains public. The review did not test an authentication backend or database. Both are proposed work in the [production readiness review](ARCHITECTURE.md#production-readiness).
+
+## Final submission review
+
+All 45 existing regressions passed again. The additional assessment import test passed in Chrome, bringing the total to 46. It checks rejection of incorrect files, all five workbook KPIs, finance reconciliation, source-specific findings, absence of upload requests, and return to fictional mode on reset or reload. Lint, type checking and the public production build passed. The bundle-size warning remains.
+
+The existing data pipeline and source verifier were rerun. An independent source-side recount also matched the affected-row and observation counts for each of the 13 workbook findings. The two private reviewer attachments are produced by `python -m scripts.prepare_review`. Public Git and build checks compare against known original identifiers and workbook markers.
