@@ -114,11 +114,11 @@ function App() {
       <header className="topbar"><div className="breadcrumbs">
         <button type="button" ref={menuButton} className="menu-toggle" aria-label={menu ? 'Close navigation' : 'Open navigation'} aria-controls="primary-nav" aria-expanded={menu} onClick={toggleMenu}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
         <span>{current.group}</span><ChevronRight size={13} /><strong>{current.label}</strong>
-      </div><span className="dataset-label"><span className="dataset-dot" />{showingAssessment ? 'Assessment data — de-identified' : data.demo ? 'Fictional demo data' : 'Private source workbook'}</span></header>
+      </div>{!showingAssessment && <span className="dataset-label"><span className="dataset-dot" />{data.demo ? 'Fictional demo data' : 'Private source workbook'}</span>}</header>
       <main className="content" id="main" ref={main} tabIndex={-1}>
         <div className="page-title">
           <h1 ref={heading} tabIndex={-1}>{current.title}</h1>
-          {page === 'overview' ? <p>{period && 'Bookings · ' + period + ' · '}Snapshot {dateLabel(data.asOf)}</p> : <p>{current.detail}</p>}
+          {page === 'overview' ? <p>{showingAssessment && <span>Assessment workbook · </span>}{period && 'Bookings · ' + period + ' · '}Snapshot {dateLabel(data.asOf)}</p> : <p>{current.detail}</p>}
         </div>
         {initialData.demo && page === 'overview' && <details className="assessment-import" open={assessment ? true : undefined}>
           <summary>Open assessment data</summary>

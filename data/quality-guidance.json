@@ -1,0 +1,80 @@
+{
+  "duplicate": {
+    "category": "Data error",
+    "rationale": "Keep the first exact copy so a job contributes once. No ledger decision is needed for an exact repeat.",
+    "owner": "Export owner",
+    "prevention": "Fix the export join and reject repeated job keys."
+  },
+  "zone": {
+    "category": "Data error",
+    "rationale": "Use the branch master to correct zone attribution. The branch steward should confirm the master.",
+    "owner": "Branch data steward",
+    "prevention": "Derive zone from branch and validate it against the branch master."
+  },
+  "salesperson_case": {
+    "category": "Possible data error",
+    "rationale": "Keep spellings separate. Confirm identities against staff IDs before merging rankings.",
+    "owner": "Sales operations",
+    "prevention": "Require a staff ID from a branch roster and display names from the directory."
+  },
+  "date_text": {
+    "category": "Normalization",
+    "rationale": "Parse the literal day-first text to ISO. The text itself needs no correction when its interpretation is unambiguous.",
+    "owner": "Export owner",
+    "prevention": "Export ISO dates and reject locale-formatted strings."
+  },
+  "date_ambiguous": {
+    "category": "Possible data error",
+    "rationale": "Both readings fit. The inferred reading is provisional until the branch verifies the ledger.",
+    "owner": "Branch operations and billing",
+    "prevention": "Confirm both dates against the ledger and enforce an ISO-date schema."
+  },
+  "date_swap": {
+    "category": "Likely data error",
+    "rationale": "Strong column evidence supports the reversal when only it fits. Verify the inference at source.",
+    "owner": "Branch operations and billing",
+    "prevention": "Correct the Excel conversion and validate the original dates against the ledger."
+  },
+  "invoice_sequence": {
+    "category": "Data error",
+    "rationale": "Exclude invalid invoices from aging and paid days. Keep otherwise eligible jobs and financials. Confirm both dates.",
+    "owner": "Branch billing",
+    "prevention": "Check booking and invoice dates and require invoice date on or after booking."
+  },
+  "unbilled": {
+    "category": "Operational exception",
+    "rationale": "Retain the job and flag it for billing. Confirm whether the invoice is absent or omitted in the export.",
+    "owner": "Branch billing",
+    "prevention": "Require an invoice reference or a documented pending-billing reason for delivered jobs."
+  },
+  "cancelled_zero": {
+    "category": "Policy exclusion",
+    "rationale": "Exclude cancellations from active metrics, even with zero amounts. Routine unless cancellation status is wrong.",
+    "owner": "Branch operations",
+    "prevention": "Require a cancellation reason and retain reversal status."
+  },
+  "cancelled_value": {
+    "category": "Policy exclusion",
+    "rationale": "Exclude cancellations from active metrics without zeroing the source figures. Finance should reconcile charges and reversals.",
+    "owner": "Branch finance",
+    "prevention": "Require charges, credits and reversal status to reconcile at closing."
+  },
+  "fx": {
+    "category": "Normalization",
+    "rationale": "Translate paired amounts so INR totals are comparable. Replace illustrative rates with ledger FX for accounting.",
+    "owner": "Finance",
+    "prevention": "Require booked exchange rates and currency codes before posting."
+  },
+  "margin": {
+    "category": "Commercial exception",
+    "rationale": "Keep the loss in KPIs and route for cost and price confirmation.",
+    "owner": "Branch finance and sales",
+    "prevention": "Review costs and tariffs, and require approval for loss-making jobs."
+  },
+  "outlier": {
+    "category": "Review flag",
+    "rationale": "Keep unusually large values because the screen does not prove an error. Confirm currency and scale.",
+    "owner": "Branch finance",
+    "prevention": "Validate currency, decimal placement and amounts against invoices, with approval above thresholds."
+  }
+}

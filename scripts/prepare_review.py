@@ -23,21 +23,7 @@ AUDIT_FIELDS = {
     "currency", "grossProfitINR", "revenueINR", "costINR",
 }
 # Treatment explanations and concrete ownership for each finding in this workbook.
-TREATMENTS = {
-    "duplicate": ("Data error", "Keep the first exact copy so a job contributes once. No ledger decision is needed for an exact repeat.", "Export owner", "Fix the export join and reject repeated job keys."),
-    "zone": ("Data error", "Use the branch master to correct zone attribution. The branch steward should confirm the master.", "Branch data steward", "Derive zone from branch and validate it against the branch master."),
-    "salesperson_case": ("Possible data error", "Keep spellings separate. Confirm identities against staff IDs before merging rankings.", "Sales operations", "Require a staff ID from a branch roster and display names from the directory."),
-    "date_text": ("Normalization", "Parse the literal day-first text to ISO. The text itself needs no correction when its interpretation is unambiguous.", "Export owner", "Export ISO dates and reject locale-formatted strings."),
-    "date_ambiguous": ("Possible data error", "Both readings fit. The inferred reading is provisional until the branch verifies the ledger.", "Branch operations and billing", "Confirm both dates against the ledger and enforce an ISO-date schema."),
-    "date_swap": ("Likely data error", "Strong column evidence supports the reversal when only it fits. Verify the inference at source.", "Branch operations and billing", "Correct the Excel conversion and validate the original dates against the ledger."),
-    "invoice_sequence": ("Data error", "Exclude invalid invoices from aging and paid days. Keep otherwise eligible jobs and financials. Confirm both dates.", "Branch billing", "Check booking and invoice dates and require invoice date on or after booking."),
-    "unbilled": ("Operational exception", "Retain the job and flag it for billing. Confirm whether the invoice is absent or omitted in the export.", "Branch billing", "Require an invoice reference or a documented pending-billing reason for delivered jobs."),
-    "cancelled_zero": ("Policy exclusion", "Exclude cancellations from active metrics, even with zero amounts. Routine unless cancellation status is wrong.", "Branch operations", "Require a cancellation reason and retain reversal status."),
-    "cancelled_value": ("Policy exclusion", "Exclude cancellations from active metrics without zeroing the source figures. Finance should reconcile charges and reversals.", "Branch finance", "Require charges, credits and reversal status to reconcile at closing."),
-    "fx": ("Normalization", "Translate paired amounts so INR totals are comparable. Replace illustrative rates with ledger FX for accounting.", "Finance", "Require booked exchange rates and currency codes before posting."),
-    "margin": ("Commercial exception", "Keep the loss in KPIs and route for cost and price confirmation.", "Branch finance and sales", "Review costs and tariffs, and require approval for loss-making jobs."),
-    "outlier": ("Review flag", "Keep unusually large values because the screen does not prove an error. Confirm currency and scale.", "Branch finance", "Validate currency, decimal placement and amounts against invoices, with approval above thresholds."),
-}
+TREATMENTS = json.loads((Path(__file__).resolve().parents[1] / "data/quality-guidance.json").read_text(encoding="utf8"))
 
 
 def deidentify(bundle, source_rows):
@@ -103,7 +89,8 @@ def write_report(review):
         "",
     ]
     for issue in quality["issues"]:
-        kind, reason, _, _ = TREATMENTS[issue["code"]]
+        guidance = TREATMENTS[issue["code"]]
+        kind, reason = guidance["category"], guidance["rationale"]
         lines += [f"### {issue['label']}", "",
                   f"{kind}. **{issue['action']}**. {issue['count']:,} affected rows and {issue['occurrences']:,} observations. Metrics affected include {issue['metrics'].lower()}. {reason}", ""]
         for example in issue["examples"]:
@@ -130,7 +117,8 @@ def write_report(review):
               "| Source issue | Affected branches and rows | Responsible team | Correction and preventive validation |",
               "|---|---|---|---|"]
     for issue in quality["issues"]:
-        _, _, owner, action = TREATMENTS[issue["code"]]
+        guidance = TREATMENTS[issue["code"]]
+        owner, action = guidance["owner"], guidance["prevention"]
         branches = ", ".join(f"{name} {n}" for name, n in issue["branches"].items())
         lines.append(f"| {issue['label']} | {branches} | {owner} | {action} |")
     return "\n".join(lines) + "\n"

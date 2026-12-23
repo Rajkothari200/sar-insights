@@ -10,7 +10,7 @@ Logistics intelligence and enquiry tracking for the SAR Logistics engineering as
 
 ## Review the assessment data
 
-The hosted site opens directly on the approved **Assessment data — de-identified** snapshot. Use **Data Quality** for workbook findings, redacted examples and the INR reconciliation. The assessment report supplied separately contains the full Part B treatment rationale and branch action plan. The original workbook and identifiable audit remain local. The default repository build stays fictional and can also load the reviewed assessment attachment locally through **Overview → Open assessment data**.
+The hosted site opens directly on the approved assessment workbook results. The [Data Quality page](https://sar-insights.vercel.app/#quality) answers all four Part B questions with findings and redacted examples, treatment rationale, the INR reconciliation and a branch action plan. The original workbook and identifiable audit remain local. The default repository build stays fictional and can also load the reviewed assessment attachment locally through **Overview → Open assessment data**.
 
 The stack is React, strict TypeScript, Vite, Recharts, Tailwind CSS and Python with openpyxl. The public build runs on Vercel. Verification uses pytest, Vitest, ESLint, TypeScript and Playwright.
 
